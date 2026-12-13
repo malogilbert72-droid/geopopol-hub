@@ -1,6 +1,6 @@
 /* ===== Géopolitique & Politique — moteur ===== */
 let LANG = localStorage.getItem("gp-lang") || "fr";
-let CURRENT_PAGE = "accueil";
+let CURRENT_PAGE = "dashboard";
 let CURRENT_COUNTRY = null;
 let LEX_FILTER = "all";
 let PAYS_REGION = "all";
@@ -53,6 +53,17 @@ const CATS = {
   medias: {fr:"Médias & société", en:"Media & society"}
 };
 
+const SOURCES_DOSSIER = [
+  "Nations Unies (un.org) — données de base et organes",
+  "CIA World Factbook (cia.gov) — politique, économie, géographie",
+  "Banque mondiale (donnees.banquemondiale.org) — PIB, économie",
+  "PNUD — Indice de développement humain (IDH)",
+  "FMI (imf.org) — économie et finances publiques",
+  "Encyclopædia Britannica — histoire et institutions",
+  "Sites officiels des gouvernements et parlements",
+  "Presse de référence : Le Monde, Le Monde diplomatique, BBC, Reuters, AFP"
+];
+
 /* ===== Verrou ===== */
 async function sha256(str) {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
@@ -78,7 +89,9 @@ function enterApp() {
   UNLOCKED = true;
   $("#lock-screen").classList.add("hidden");
   $("#app").classList.remove("hidden");
+  CURRENT_PAGE = "dashboard";
   render();
+  startAutoRefresh();
 }
 
 function initLock() {
@@ -107,17 +120,133 @@ function setTheme(theme) {
   localStorage.setItem("gp-theme", theme);
 }
 
+/* ===== Rafraîchissement automatique (chaque heure) ===== */
+const HEURE = 60 * 60 * 1000;
+
+function startAutoRefresh() {
+  chargerLive();
+  setInterval(() => chargerLive(), HEURE);
+  setInterval(verifierNouvelleVersion, HEURE);
+}
+
+async function verifierNouvelleVersion() {
+  try {
+    const r = await fetch("version.txt?cb=" + Date.now(), {cache:"no-store"});
+    if (!r.ok) return;
+    const v = (await r.text()).trim();
+    if (window.BUILD_ID && v && v !== window.BUILD_ID) location.reload();
+  } catch (e) { /* hors ligne : on retente plus tard */ }
+}
+
+/* Données en direct : population, superficie, monnaies, langues, fuseaux, capitales */
+async function chargerLive() {
+  const cache = localStorage.getItem("gp-live");
+  let data = null, ts = 0;
+  if (cache) { try { const c = JSON.parse(cache); data = c.d; ts = c.t; } catch (e) {} }
+  if (!data || Date.now() - ts > HEURE) {
+    try {
+      const r = await fetch("https://restcountries.com/v3.1/all?fields=cca2,capital,population,area,currencies,languages,timezones,flag");
+      if (r.ok) {
+        const list = await r.json();
+        data = {};
+        list.forEach(c => { if (c.cca2) data[c.cca2] = c; });
+        localStorage.setItem("gp-live", JSON.stringify({d:data, t:Date.now()}));
+      }
+    } catch (e) { data = data || null; }
+  }
+  if (!data) return;
+  $$("[data-live]").forEach(el => {
+    const iso = (el.dataset.live || "").toUpperCase();
+    const field = el.dataset.field;
+    const c = data[iso];
+    if (!c) return;
+    const fmt = (n) => n >= 1e9 ? (n/1e9).toFixed(2).replace(".", ",") + " Mds" : n >= 1e6 ? (n/1e6).toFixed(1).replace(".", ",") + " M" : n >= 1e3 ? Math.round(n/1e3) + " k" : String(n);
+    let val = "";
+    if (field === "pop" && c.population) val = fmt(c.population) + " habitants";
+    else if (field === "sup" && c.area) val = c.area.toLocaleString("fr-FR") + " km²";
+    else if (field === "monnaie" && c.currencies) val = Object.values(c.currencies).map(m => (m.name||"") + " (" + Object.keys(c.currencies).join(", ") + ")").join(", ");
+    else if (field === "langue" && c.languages) val = Object.values(c.languages).join(", ");
+    else if (field === "fuseau" && c.timezones) val = c.timezones.join(" · ");
+    else if (field === "cap" && c.capital) val = c.capital.join(", ");
+    if (val) { el.textContent = val; el.closest(".live-box")?.classList.add("live-on"); }
+  });
+  const maj = $("#live-maj");
+  if (maj) maj.textContent = new Date().toLocaleTimeString("fr-FR", {hour:"2-digit", minute:"2-digit"});
+}
+
 /* ===== Rendu ===== */
 function render() {
   $$(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.page === CURRENT_PAGE));
   const c = $("#content");
-  if (CURRENT_PAGE === "accueil") c.innerHTML = pageAccueil();
+  if (CURRENT_PAGE === "dashboard") c.innerHTML = pageDashboard();
+  else if (CURRENT_PAGE === "accueil") c.innerHTML = pageAccueil();
   else if (CURRENT_PAGE === "lexique") c.innerHTML = pageLexique();
   else if (CURRENT_PAGE === "pays") c.innerHTML = CURRENT_COUNTRY ? pagePaysDetail(CURRENT_COUNTRY) : pagePays();
   else if (CURRENT_PAGE === "alliances") c.innerHTML = pageAlliances();
   else if (CURRENT_PAGE === "diplomatie") c.innerHTML = pageDiplomatie();
   else if (CURRENT_PAGE === "sources") c.innerHTML = pageSources();
   bindPage();
+  chargerLive();
+}
+
+/* ===== Page: Tableau de bord ===== */
+function pageDashboard() {
+  const now = new Date().toLocaleDateString("fr-FR", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+  const saved = localStorage.getItem("gp-notes") || "";
+  return `
+    <div class="hero">
+      <h1>Tableau de bord</h1>
+      <p>Bienvenue — ${now}. Retrouvez ci-dessous l'état du site et votre bloc-notes personnel.</p>
+      <div class="hero-tags">
+        <span class="tag"><b>${PAYS_ALL.length}</b> dossiers pays</span>
+        <span class="tag"><b>${LEX_ALL.length}</b> termes au lexique</span>
+        <span class="tag"><b>${ALLIANCES.length + COALITIONS.length + ORGS_ALL.length}</b> alliances & organisations</span>
+      </div>
+    </div>
+
+    <h2 class="section-title">Accès rapide</h2>
+    <div class="grid grid-3">
+      <a class="card card-link" href="#" data-goto="pays"><h3>🗺️</h3><p>Dossiers des 197 pays du monde</p></a>
+      <a class="card card-link" href="#" data-goto="alliances"><h3>🤝</h3><p>Alliances, coalitions et organisations</p></a>
+      <a class="card card-link" href="#" data-goto="lexique"><h3>📚</h3><p>Lexique de la géopolitique</p></a>
+    </div>
+
+    <h2 class="section-title">Mes notes</h2>
+    <div class="notes-card">
+      <div class="notes-head">
+        <input id="notes-title" type="text" placeholder="Titre de la note (facultatif)">
+        <span id="notes-status">Enregistré automatiquement</span>
+      </div>
+      <textarea id="notes-area" placeholder="Écrivez ici tout ce que vous voulez : analyses, citations, points à retenir, questions…&#10;&#10;Vos notes restent sur votre appareil (elles ne sont envoyées nulle part)."></textarea>
+      <div class="notes-foot">
+        <span id="notes-count">0 caractère</span>
+        <button class="btn-danger" id="notes-clear">Effacer la note</button>
+      </div>
+    </div>
+    <p class="live-note">⟳ Le site vérifie toutes les heures si de nouvelles données sont disponibles (population, superficie, monnaies, langues, fuseaux) via l'API publique restcountries.com. Dernière vérification : <span id="live-maj">—</span></p>`;
+}
+
+function bindNotes() {
+  const area = $("#notes-area");
+  if (!area) return;
+  const title = $("#notes-title");
+  const status = $("#notes-status");
+  const count = $("#notes-count");
+  area.value = localStorage.getItem("gp-notes") || "";
+  title.value = localStorage.getItem("gp-notes-title") || "";
+  let timer = null;
+  const save = () => {
+    localStorage.setItem("gp-notes", area.value);
+    localStorage.setItem("gp-notes-title", title.value);
+    status.textContent = "Enregistré à " + new Date().toLocaleTimeString("fr-FR", {hour:"2-digit", minute:"2-digit"});
+    count.textContent = area.value.length + (area.value.length > 1 ? " caractères" : " caractère");
+  };
+  area.addEventListener("input", () => { clearTimeout(timer); status.textContent = "…"; timer = setTimeout(save, 600); });
+  title.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(save, 600); });
+  $("#notes-clear").addEventListener("click", () => {
+    if (confirm("Effacer définitivement cette note ?")) { area.value = ""; title.value = ""; save(); }
+  });
+  count.textContent = area.value.length + (area.value.length > 1 ? " caractères" : " caractère");
 }
 
 /* ===== Page: Accueil ===== */
@@ -139,7 +268,7 @@ function pageAccueil() {
       ${PAYS.filter(p => p.major).map(p => `
         <a class="card card-link" href="#" data-goto-country="${p.id}">
           <h3>${p.flag} ${L(p.name)}</h3>
-          <p>${L(p.facts.regime)} · ${L(p.facts.gdp)}</p>
+          <p>${p.forme} · ${p.pib || ""}</p>
         </a>`).join("")}
     </div>
 
@@ -162,7 +291,7 @@ function pageAccueil() {
 
     <h2 class="section-title">${t("homeStartTitle")}</h2>
     <div class="grid grid-3">
-      <a class="card card-link" href="#" data-goto="pays"><h3>🗺️</h3><p>${LANG === "fr" ? "Tous les pays du monde, fichés et classés par région" : "Every country in the world, profiled by region"}</p></a>
+      <a class="card card-link" href="#" data-goto="pays"><h3>🗺️</h3><p>${LANG === "fr" ? "Les 197 dossiers pays complets, classés par région" : "The 197 full country dossiers, by region"}</p></a>
       <a class="card card-link" href="#" data-goto="alliances"><h3>🤝</h3><p>${LANG === "fr" ? "Alliances, coalitions et organisations internationales" : "Alliances, coalitions and international organisations"}</p></a>
       <a class="card card-link" href="#" data-goto="lexique"><h3>📚</h3><p>${I18N[LANG].navLexique} — ${LEX_ALL.length} ${t("lexTerms")}</p></a>
     </div>`;
@@ -202,7 +331,7 @@ function pagePays() {
     .sort((a,b) => L(a.name).localeCompare(L(b.name), LANG === "fr" ? "fr" : "en"));
   return `
     <h2 class="section-title">${I18N[LANG].navPays}</h2>
-    <p class="section-sub">${LANG === "fr" ? PAYS_ALL.length + " États du monde, du plus puissant au plus petit." : PAYS_ALL.length + " world states, from the most powerful to the smallest."}</p>
+    <p class="section-sub">${LANG === "fr" ? PAYS_ALL.length + " dossiers pays complets : histoire, régime, parlement, économie, démographie, carte, hymne, devise, organisations, actualité…" : PAYS_ALL.length + " full country dossiers."}</p>
     <input class="search-box" id="pays-search" type="search" placeholder="${t("searchPays")}">
     <div class="chips">
       <button class="chip ${PAYS_REGION === "all" ? "active" : ""}" data-region="all">${t("all")}</button>
@@ -214,59 +343,83 @@ function pagePays() {
           <h3 class="region-title">${L(REGIONS[r])} <span style="color:var(--muted)">· ${byRegion(r).length}</span></h3>
           <div class="grid grid-3">
             ${byRegion(r).map(p => `
-              <a class="card card-link" href="#" data-goto-country="${p.id}" data-name="${(L(p.name) + " " + (p.name.en||"") + " " + (p.name.fr||"")).toLowerCase()}">
+              <a class="card card-link" href="#" data-goto-country="${p.id}" data-name="${(L(p.name) + " " + (p.name.en||"") + " " + (p.name.fr||"") + " " + (p.cap||"")).toLowerCase()}">
                 <h3>${p.flag} ${L(p.name)}</h3>
-                <p>${p.major ? `<span class="star">★ ${LANG === "fr" ? "fiche détaillée" : "detailed profile"}</span> · ` : ""}${L(p.cap)} · ${L(p.regime)}</p>
+                <p>${p.cap} · ${p.forme}</p>
+                <p class="mini">${p.pop} · ${p.pib}</p>
               </a>`).join("")}
           </div>
         </div>`).join("")}
     </div>`;
 }
 
+/* ===== Dossier pays complet ===== */
 function pagePaysDetail(id) {
   const p = PAYS_ALL.find(x => x.id === id);
   if (!p) return pagePays();
-  if (p.relations) return pagePaysRich(p);
-  const facts = [["factsCap", p.cap], ["factsRegime", p.regime], ["factsHead", p.head], ["factsPop", p.pop], ["factsGdp", p.gdp]];
-  const sec = (title, key) => p[key] ? `<h4>${title}</h4><p>${L(p[key])}</p>` : "";
+  const flagImg = p.iso ? `<img class="flag-img" src="https://flagcdn.com/w320/${p.iso}.png" alt="Drapeau : ${L(p.name)}">` : `<span style="font-size:64px">${p.flag}</span>`;
+  const carte = p.carte ? `
+    <h4>🗺️ Carte</h4>
+    <iframe class="map-frame" loading="lazy" title="Carte — ${L(p.name)}"
+      src="https://www.openstreetmap.org/export/embed.html?bbox=${p.carte.lon - p.carte.z},${p.carte.lat - p.carte.z * 0.6},${p.carte.lon + p.carte.z},${p.carte.lat + p.carte.z * 0.6}&layer=mapnik&marker=${p.carte.lat},${p.carte.lon}"></iframe>` : "";
+  const chambres = (p.parlement && p.parlement.chambres || []).map(ch => `
+    <div class="chambre">
+      <b>${ch.n}</b> — ${ch.s}${ch.p ? ` · Président : ${ch.p}` : ""}
+    </div>`).join("");
+  const sec = (title, val) => val ? `<h4>${title}</h4><p>${val}</p>` : "";
+  const liveAttr = (iso, field, fallback) => `<span class="live-box" data-live="${iso || ""}" data-field="${field}">${fallback}</span>`;
   return `
-    <a href="#" data-goto="pays" class="back-link" style="color:var(--muted);font-size:14px">${t("backToCountries")}</a>
+    <a href="#" data-goto="pays" class="back-link" style="color:var(--muted);font-size:14px">← Retour aux pays</a>
     <div class="country-hero">
-      <h2><span class="flag">${p.flag}</span> ${L(p.name)}</h2>
-      <div class="facts">
-        ${facts.map(([k, v]) => `<div class="fact"><div class="k">${t(k)}</div><div class="v">${L(v)}</div></div>`).join("")}
+      ${flagImg}
+      <div>
+        <h2>${p.flag} ${L(p.name)} <span class="name-en">${p.name.en !== p.name.fr ? "(" + p.name.en + ")" : ""}</span></h2>
+        <p class="country-sub">${p.forme} · ${p.cap}</p>
       </div>
     </div>
-    <div class="card prose">
-      ${sec(t("hHistory"), "hist")}
-      ${sec(t("hEconomy"), "eco")}
-      ${sec(LANG === "fr" ? "Position géopolitique" : "Geopolitical position", "geo")}
-      ${sec(LANG === "fr" ? "Tensions & enjeux" : "Tensions & stakes", "tens")}
-    </div>`;
-}
 
-function pagePaysRich(p) {
-  const facts = [["factsCap", p.facts.cap], ["factsRegime", p.facts.regime], ["factsHead", p.facts.head], ["factsPop", p.facts.pop], ["factsGdp", p.facts.gdp], ["factsArmy", p.facts.army], ["factsAlliances", p.facts.alliances]];
-  const list = (arr) => (arr || []).map(x => `<li>${x}</li>`).join("");
-  return `
-    <a href="#" data-goto="pays" class="back-link" style="color:var(--muted);font-size:14px">${t("backToCountries")}</a>
-    <div class="country-hero">
-      <h2><span class="flag">${p.flag}</span> ${L(p.name)}</h2>
-      <div class="facts">
-        ${facts.map(([k, v]) => `<div class="fact"><div class="k">${t(k)}</div><div class="v">${L(v)}</div></div>`).join("")}
-      </div>
+    <div class="facts wide">
+      <div class="fact"><div class="k">Capitale</div><div class="v">${liveAttr(p.iso, "cap", p.cap)}</div></div>
+      <div class="fact"><div class="k">Forme de l'État</div><div class="v">${p.forme}</div></div>
+      <div class="fact"><div class="k">Chef de l'État</div><div class="v">${p.chef_etat}</div></div>
+      <div class="fact"><div class="k">Chef du gouvernement</div><div class="v">${p.chef_gouv}</div></div>
+      <div class="fact"><div class="k">Vice-président / n°2</div><div class="v">${p.vice}</div></div>
+      <div class="fact"><div class="k">Population</div><div class="v">${liveAttr(p.iso, "pop", p.pop)}</div></div>
+      <div class="fact"><div class="k">Superficie</div><div class="v">${liveAttr(p.iso, "sup", p.sup)}</div></div>
+      <div class="fact"><div class="k">Devise / monnaie</div><div class="v">${liveAttr(p.iso, "monnaie", p.monnaie)}</div></div>
+      <div class="fact"><div class="k">Langue(s)</div><div class="v">${liveAttr(p.iso, "langue", p.langue)}</div></div>
+      <div class="fact"><div class="k">Fuseau horaire</div><div class="v">${liveAttr(p.iso, "fuseau", p.fuseau)}</div></div>
+      <div class="fact"><div class="k">Hymne national</div><div class="v">${p.hymne}</div></div>
+      <div class="fact"><div class="k">PIB</div><div class="v">${p.pib}</div></div>
+      <div class="fact"><div class="k">PIB par habitant</div><div class="v">${p.pibhab}</div></div>
     </div>
+
+    ${carte}
+
     <div class="card prose">
-      <h4>${t("hHistory")}</h4>
-      <p>${L(p.history)}</p>
-      <h4>${t("hSystem")}</h4>
-      <p>${L(p.system)}</p>
-      <h4>${t("hEconomy")}</h4>
-      <p>${L(p.economy)}</p>
-      <h4>${t("hRelations")}</h4>
-      <ul>${list(L(p.relations))}</ul>
-      <h4>${t("hHotspots")}</h4>
-      <ul>${list(L(p.hotspots))}</ul>
+      ${sec("🏛️ Régime politique", p.regime)}
+      ${sec("👥 Gouvernement & administration", p.gouvernement)}
+      ${sec("📜 Histoire", p.histoire)}
+      ${sec("🌍 Géographie", p.geo)}
+      ${sec("📈 Démographie", p.demographie)}
+      ${sec("💼 Économie", p.economie)}
+      ${sec("🌱 Développement", p.dev)}
+      ${sec("🌐 Relations diplomatiques", p.relations)}
+      ${sec("🧭 Politique étrangère", p.pol_etr)}
+      ${sec("📰 Actualité du pays (2024–2025)", p.actu)}
+      ${sec("🤝 Membres d'organisations & coalitions", p.orgs)}
+      ${sec("🏝️ Territoires rattachés (DROM, TOM, territoires d'outre-mer, colonies)", p.territoires)}
+    </div>
+
+    <div class="card prose">
+      <h4>⚖️ Parlement ${p.parlement ? "— " + p.parlement.type : ""}</h4>
+      ${chambres || "<p>—</p>"}
+    </div>
+
+    <div class="card prose sources-block">
+      <h4>📎 Sources</h4>
+      <ul>${SOURCES_DOSSIER.map(s => `<li>${s}</li>`).join("")}</ul>
+      <p class="mini">Situation politique et événements : état arrêté à fin 2025. Population, superficie, monnaies, langues, fuseaux et capitale sont actualisées automatiquement toutes les heures via l'API publique restcountries.com. Les dirigeants et événements évoluent : vérifiez les sources officielles en cas de doute.</p>
     </div>`;
 }
 
@@ -325,6 +478,7 @@ function pageSources() {
 
 /* ===== Événements ===== */
 function bindPage() {
+  bindNotes();
   $$("[data-goto]").forEach(el => el.addEventListener("click", e => {
     e.preventDefault();
     CURRENT_PAGE = el.dataset.goto;
