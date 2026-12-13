@@ -12,6 +12,7 @@ const t = (k) => (I18N[LANG] && I18N[LANG][k]) || k;
 const L = (obj) => (obj && (obj[LANG] ?? obj.fr)) || "";
 
 /* ===== Données fusionnées ===== */
+const DOSSIERS_PLUS_ALL = typeof DOSSIERS_PLUS !== "undefined" ? DOSSIERS_PLUS : {};
 const MAJOR_REGIONS = {usa:"ameriques", bresil:"ameriques", chine:"asie", inde:"asie", japon:"asie",
   turquie:"asie", iran:"asie", israel:"asie", arabie:"asie", russie:"europe", uk:"europe", ue:"europe"};
 const REGION_OVERRIDES = {australie:"oceanie", "nouvelle-zelande":"oceanie"};
@@ -23,8 +24,8 @@ const PAYS_ALL = [
   ...PAYS_AFRIQUE.map(p => ({...p, region:"afrique"})),
   ...PAYS_ASIE.map(p => ({...p, region: REGION_OVERRIDES[p.id] || "asie"})),
   ...PAYS_OCEANIE.map(p => ({...p, region:"oceanie"}))
-];
-const LEX_ALL = LEXIQUE.concat(LEXIQUE2 || []);
+].map(p => Object.assign(p, DOSSIERS_PLUS_ALL[p.id] || {}));
+const LEX_ALL = LEXIQUE.concat(LEXIQUE2 || [], LEXIQUE3 || []);
 const ORGS_ALL = ORGANISATIONS.concat(ORG_SUPP || []);
 
 const REGIONS = {
@@ -50,7 +51,10 @@ const CATS = {
   identite: {fr:"Religion & identités", en:"Religion & identity"},
   droit2: {fr:"Justice internationale", en:"International justice"},
   economie2: {fr:"Économie avancée", en:"Advanced economics"},
-  medias: {fr:"Médias & société", en:"Media & society"}
+  medias: {fr:"Médias & société", en:"Media & society"},
+  classique: {fr:"Géopolitique classique", en:"Classical geopolitics"},
+  theories: {fr:"Théories des relations internationales", en:"IR theories"},
+  frontieres: {fr:"Territoires & frontières", en:"Territory & borders"}
 };
 
 const SOURCES_DOSSIER = [
@@ -190,63 +194,221 @@ function render() {
 }
 
 /* ===== Page: Tableau de bord ===== */
-function pageDashboard() {
-  const now = new Date().toLocaleDateString("fr-FR", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
-  const saved = localStorage.getItem("gp-notes") || "";
-  return `
-    <div class="hero">
-      <h1>Tableau de bord</h1>
-      <p>Bienvenue — ${now}. Retrouvez ci-dessous l'état du site et votre bloc-notes personnel.</p>
-      <div class="hero-tags">
-        <span class="tag"><b>${PAYS_ALL.length}</b> dossiers pays</span>
-        <span class="tag"><b>${LEX_ALL.length}</b> termes au lexique</span>
-        <span class="tag"><b>${ALLIANCES.length + COALITIONS.length + ORGS_ALL.length}</b> alliances & organisations</span>
-      </div>
-    </div>
+const WIDGET_ORDER_DEF = ["horloges","notes","acces","stats"];
+const WIDGET_TITRES = {horloges:"🕐 Horloges mondiales", notes:"📝 Mes notes", acces:"⚡ Accès rapide", stats:"📊 État du site"};
 
-    <h2 class="section-title">Accès rapide</h2>
-    <div class="grid grid-3">
-      <a class="card card-link" href="#" data-goto="pays"><h3>🗺️</h3><p>Dossiers des 197 pays du monde</p></a>
-      <a class="card card-link" href="#" data-goto="alliances"><h3>🤝</h3><p>Alliances, coalitions et organisations</p></a>
-      <a class="card card-link" href="#" data-goto="lexique"><h3>📚</h3><p>Lexique de la géopolitique</p></a>
-    </div>
-
-    <h2 class="section-title">Mes notes</h2>
-    <div class="notes-card">
-      <div class="notes-head">
-        <input id="notes-title" type="text" placeholder="Titre de la note (facultatif)">
-        <span id="notes-status">Enregistré automatiquement</span>
-      </div>
-      <textarea id="notes-area" placeholder="Écrivez ici tout ce que vous voulez : analyses, citations, points à retenir, questions…&#10;&#10;Vos notes restent sur votre appareil (elles ne sont envoyées nulle part)."></textarea>
-      <div class="notes-foot">
-        <span id="notes-count">0 caractère</span>
-        <button class="btn-danger" id="notes-clear">Effacer la note</button>
-      </div>
-    </div>
-    <p class="live-note">⟳ Le site vérifie toutes les heures si de nouvelles données sont disponibles (population, superficie, monnaies, langues, fuseaux) via l'API publique restcountries.com. Dernière vérification : <span id="live-maj">—</span></p>`;
+function widgetConf() {
+  try {
+    const c = JSON.parse(localStorage.getItem("gp-widgets") || "{}");
+    const order = (c.order || WIDGET_ORDER_DEF).filter(id => WIDGET_TITRES[id]);
+    WIDGET_ORDER_DEF.forEach(id => { if (!order.includes(id)) order.push(id); });
+    return {order, hidden: (c.hidden || []).filter(id => WIDGET_TITRES[id])};
+  } catch (e) { return {order: [...WIDGET_ORDER_DEF], hidden: []}; }
+}
+function saveWidgetConf(order, hidden) {
+  localStorage.setItem("gp-widgets", JSON.stringify({order, hidden}));
 }
 
-function bindNotes() {
-  const area = $("#notes-area");
-  if (!area) return;
-  const title = $("#notes-title");
-  const status = $("#notes-status");
-  const count = $("#notes-count");
-  area.value = localStorage.getItem("gp-notes") || "";
-  title.value = localStorage.getItem("gp-notes-title") || "";
-  let timer = null;
-  const save = () => {
-    localStorage.setItem("gp-notes", area.value);
-    localStorage.setItem("gp-notes-title", title.value);
-    status.textContent = "Enregistré à " + new Date().toLocaleTimeString("fr-FR", {hour:"2-digit", minute:"2-digit"});
-    count.textContent = area.value.length + (area.value.length > 1 ? " caractères" : " caractère");
-  };
-  area.addEventListener("input", () => { clearTimeout(timer); status.textContent = "…"; timer = setTimeout(save, 600); });
-  title.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(save, 600); });
-  $("#notes-clear").addEventListener("click", () => {
-    if (confirm("Effacer définitivement cette note ?")) { area.value = ""; title.value = ""; save(); }
+const CLOCKS = [
+  {flag:"🇺🇸", ville:"Washington (USA)", tz:"America/New_York"},
+  {flag:"🇫🇷", ville:"Paris (France)", tz:"Europe/Paris"},
+  {flag:"🇬🇧", ville:"Londres (R.-Uni)", tz:"Europe/London"},
+  {flag:"🇩🇪", ville:"Berlin (Allemagne)", tz:"Europe/Berlin"},
+  {flag:"🇪🇺", ville:"Bruxelles (UE)", tz:"Europe/Brussels"},
+  {flag:"🇷🇺", ville:"Moscou (Russie)", tz:"Europe/Moscow"},
+  {flag:"🇨🇳", ville:"Pékin (Chine)", tz:"Asia/Shanghai"},
+  {flag:"🇮🇳", ville:"New Delhi (Inde)", tz:"Asia/Kolkata"},
+  {flag:"🇯🇵", ville:"Tokyo (Japon)", tz:"Asia/Tokyo"},
+  {flag:"🇦🇺", ville:"Canberra (Australie)", tz:"Australia/Sydney"}
+];
+
+function tickClocks() {
+  if (!document.getElementById("clocks-grid")) return;
+  $$("#clocks-grid .clock").forEach(el => {
+    const tz = el.dataset.tz;
+    try {
+      const d = new Date();
+      el.querySelector(".clock-time").textContent = d.toLocaleTimeString("fr-FR", {timeZone: tz, hour:"2-digit", minute:"2-digit", second:"2-digit"});
+      el.querySelector(".clock-date").textContent = d.toLocaleDateString("fr-FR", {timeZone: tz, weekday:"short", day:"numeric", month:"short"});
+    } catch (e) {}
   });
-  count.textContent = area.value.length + (area.value.length > 1 ? " caractères" : " caractère");
+}
+
+function notesAll() {
+  let list = [];
+  try { list = JSON.parse(localStorage.getItem("gp-notes-list") || "[]"); } catch (e) {}
+  if (!list.length) {
+    const old = localStorage.getItem("gp-notes");
+    if (old) list = [{id: 1, titre: "Ma première note", texte: old, maj: Date.now()}];
+  }
+  return list.sort((a,b) => (b.maj||0) - (a.maj||0));
+}
+function notesSave(list) { localStorage.setItem("gp-notes-list", JSON.stringify(list)); }
+
+function renderWidgetHorloges() {
+  return `<div class="clocks-grid" id="clocks-grid">
+    ${CLOCKS.map(c => `
+      <div class="clock" data-tz="${c.tz}">
+        <div class="clock-ville">${c.flag} ${c.ville}</div>
+        <div class="clock-time">—:—:—</div>
+        <div class="clock-date">—</div>
+      </div>`).join("")}
+  </div>
+  <p class="mini">Heures locales mises à jour chaque seconde, fuseau officiel de chaque capitale.</p>`;
+}
+
+function renderWidgetNotes() {
+  const list = notesAll();
+  const editing = sessionStorage.getItem("gp-note-editing") || "";
+  const cur = list.find(n => String(n.id) === editing) || list[0];
+  const esc = (s) => String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+  return `<div class="notes-layout">
+    <div class="notes-side">
+      <button class="btn-primary" id="note-new">➕ Nouvelle note</button>
+      <div class="notes-list" id="notes-list">
+        ${list.length ? list.map(n => `
+          <button class="notes-item ${cur && n.id === cur.id ? "active" : ""}" data-note-id="${n.id}">
+            <b>${esc(n.titre) || "Sans titre"}</b>
+            <span class="mini">${new Date(n.maj || Date.now()).toLocaleDateString("fr-FR", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"})}</span>
+          </button>`).join("") : `<p class="mini">Aucune note. Créez-en une !</p>`}
+      </div>
+    </div>
+    <div class="notes-main" id="notes-main">
+      ${cur ? `
+      <input id="notes-title" type="text" placeholder="Titre de la note" value="${esc(cur.titre)}">
+      <textarea id="notes-area" placeholder="Écrivez ici tout ce que vous voulez : analyses, citations, points à retenir… Vos notes restent sur votre appareil.">${esc(cur.texte)}</textarea>
+      <div class="notes-foot">
+        <span id="notes-status">Enregistré automatiquement</span>
+        <span id="notes-count">${(cur.texte || "").length} caractères</span>
+        <button class="btn-danger" id="note-delete">🗑 Supprimer</button>
+      </div>` : `<p class="mini">Cliquez sur « Nouvelle note » pour commencer.</p>`}
+    </div>
+  </div>`;
+}
+
+function renderWidgetAcces() {
+  return `<div class="grid grid-3">
+    <a class="card card-link" href="#" data-goto="pays"><h3>🗺️</h3><p>${PAYS_ALL.length} dossiers pays</p></a>
+    <a class="card card-link" href="#" data-goto="alliances"><h3>🤝</h3><p>Alliances, coalitions et organisations</p></a>
+    <a class="card card-link" href="#" data-goto="lexique"><h3>📚</h3><p>Lexique de la géopolitique — ${LEX_ALL.length} termes</p></a>
+  </div>`;
+}
+
+function renderWidgetStats() {
+  const now = new Date().toLocaleDateString("fr-FR", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+  return `<div class="hero-tags">
+    <span class="tag"><b>${PAYS_ALL.length}</b> dossiers pays</span>
+    <span class="tag"><b>${LEX_ALL.length}</b> termes au lexique</span>
+    <span class="tag"><b>${ALLIANCES.length + COALITIONS.length + ORGS_ALL.length}</b> alliances & organisations</span>
+  </div>
+  <p class="mini">Aujourd'hui : ${now}</p>
+  <p class="live-note">⟳ Le site vérifie toutes les heures si de nouvelles données sont disponibles (population, superficie, monnaies, langues, fuseaux) via l'API publique restcountries.com. Dernière vérification : <span id="live-maj">—</span></p>`;
+}
+
+function pageDashboard() {
+  const conf = widgetConf();
+  const conf2 = {order: [...conf.order], hidden: [...conf.hidden]};
+  const block = (id) => `
+    <div class="widget" data-widget="${id}">
+      <div class="widget-head">
+        <h3>${WIDGET_TITRES[id]}</h3>
+        <span class="widget-btns">
+          <button class="w-btn" data-w-move="up" title="Monter">▲</button>
+          <button class="w-btn" data-w-move="down" title="Descendre">▼</button>
+          <button class="w-btn" data-w-hide="${id}" title="Masquer">✕</button>
+        </span>
+      </div>
+      <div class="widget-body">${({horloges: renderWidgetHorloges, notes: renderWidgetNotes, acces: renderWidgetAcces, stats: renderWidgetStats})[id]()}</div>
+    </div>`;
+  const hiddenBar = conf2.hidden.length ? `
+    <div class="widget-hidden">
+      <span>Widgets masqués :</span>
+      ${conf2.hidden.map(id => `<button class="chip" data-w-show="${id}">${WIDGET_TITRES[id]}</button>`).join("")}
+      <button class="chip" data-w-reset="1">↺ Réinitialiser</button>
+    </div>` : `<div class="widget-hidden"><button class="chip" data-w-reset="1">↺ Réinitialiser les widgets</button></div>`;
+  const visible = conf2.order.filter(id => !conf2.hidden.includes(id));
+  return `
+    <h2 class="section-title">Tableau de bord</h2>
+    <p class="section-sub">Personnalisez vos widgets : montez ▲, descendez ▼, masquez ✕, réaffichez depuis la barre en bas.</p>
+    <div class="widgets-grid">${visible.map(block).join("")}</div>
+    ${hiddenBar}`;
+}
+
+function bindDashboard() {
+  const grid = $(".widgets-grid");
+  if (!grid) return;
+
+  grid.querySelectorAll(".w-btn[data-w-hide]").forEach(btn => btn.addEventListener("click", () => {
+    const conf = widgetConf();
+    conf.hidden.push(btn.dataset.wHide);
+    saveWidgetConf(conf.order, conf.hidden);
+    render();
+  }));
+  grid.querySelectorAll(".w-btn[data-w-move]").forEach(btn => btn.addEventListener("click", () => {
+    const w = btn.closest(".widget").dataset.widget;
+    const conf = widgetConf();
+    const vis = conf.order.filter(id => !conf.hidden.includes(id));
+    const i = vis.indexOf(w);
+    const j = btn.dataset.wMove === "up" ? i - 1 : i + 1;
+    if (j < 0 || j >= vis.length) return;
+    [vis[i], vis[j]] = [vis[j], vis[i]];
+    conf.order = [...vis, ...conf.order.filter(id => conf.hidden.includes(id) || !conf.order.includes(id))];
+    saveWidgetConf(conf.order, conf.hidden);
+    render();
+  }));
+  document.querySelectorAll("[data-w-show]").forEach(btn => btn.addEventListener("click", () => {
+    const conf = widgetConf();
+    conf.hidden = conf.hidden.filter(id => id !== btn.dataset.wShow);
+    saveWidgetConf(conf.order, conf.hidden);
+    render();
+  }));
+  document.querySelectorAll("[data-w-reset]").forEach(btn => btn.addEventListener("click", () => {
+    localStorage.removeItem("gp-widgets");
+    render();
+  }));
+
+  const noteNew = $("#note-new");
+  if (noteNew) noteNew.addEventListener("click", () => {
+    const list = notesAll();
+    const id = list.reduce((m,n) => Math.max(m, n.id || 0), 0) + 1;
+    list.push({id, titre: "Note " + id, texte: "", maj: Date.now()});
+    notesSave(list);
+    sessionStorage.setItem("gp-note-editing", String(id));
+    render();
+  });
+  document.querySelectorAll("[data-note-id]").forEach(btn => btn.addEventListener("click", () => {
+    sessionStorage.setItem("gp-note-editing", btn.dataset.noteId);
+    render();
+  }));
+  const noteDel = $("#note-delete");
+  if (noteDel) noteDel.addEventListener("click", () => {
+    const list = notesAll();
+    const editing = sessionStorage.getItem("gp-note-editing") || (list[0] && list[0].id);
+    const cur = list.find(n => String(n.id) === String(editing));
+    if (!cur) return;
+    if (!confirm("Supprimer définitivement la note « " + (cur.titre || "Sans titre") + " » ?")) return;
+    notesSave(list.filter(n => String(n.id) !== String(editing)));
+    sessionStorage.removeItem("gp-note-editing");
+    render();
+  });
+  const area = $("#notes-area");
+  if (area) {
+    const title = $("#notes-title");
+    const status = $("#notes-status");
+    const count = $("#notes-count");
+    const editing = sessionStorage.getItem("gp-note-editing") || (notesAll()[0] && notesAll()[0].id);
+    let timer = null;
+    const save = () => {
+      const list = notesAll();
+      const cur = list.find(n => String(n.id) === String(editing));
+      if (cur) { cur.titre = title.value; cur.texte = area.value; cur.maj = Date.now(); notesSave(list); }
+      status.textContent = "Enregistré à " + new Date().toLocaleTimeString("fr-FR", {hour:"2-digit", minute:"2-digit"});
+      count.textContent = area.value.length + (area.value.length > 1 ? " caractères" : " caractère");
+    };
+    area.addEventListener("input", () => { clearTimeout(timer); status.textContent = "…"; timer = setTimeout(save, 600); });
+    title.addEventListener("input", () => { clearTimeout(timer); status.textContent = "…"; timer = setTimeout(save, 600); });
+  }
+  tickClocks();
 }
 
 /* ===== Page: Accueil ===== */
@@ -397,7 +559,9 @@ function pagePaysDetail(id) {
     ${carte}
 
     <div class="card prose">
-      ${sec("🏛️ Régime politique", p.regime)}
+      ${sec("🏛️ Présentation générale", p.presentation)}
+      ${sec("⚖️ Régime politique", p.regime)}
+      ${sec("🏠 Politique intérieure", p.pol_int)}
       ${sec("👥 Gouvernement & administration", p.gouvernement)}
       ${sec("📜 Histoire", p.histoire)}
       ${sec("🌍 Géographie", p.geo)}
@@ -478,7 +642,7 @@ function pageSources() {
 
 /* ===== Événements ===== */
 function bindPage() {
-  bindNotes();
+  bindDashboard();
   $$("[data-goto]").forEach(el => el.addEventListener("click", e => {
     e.preventDefault();
     CURRENT_PAGE = el.dataset.goto;
@@ -537,6 +701,7 @@ function initApp() {
   if (savedTheme) setTheme(savedTheme);
   setLang(LANG);
   initLock();
+  setInterval(tickClocks, 1000);
 }
 
 document.addEventListener("DOMContentLoaded", initApp);
