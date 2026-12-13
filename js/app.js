@@ -159,7 +159,6 @@ function renderLexTerms(query = "") {
     <div class="card term-card">
       <h3>${L(x).t} <span class="term-cat">${L(CATS[x.cat])}</span></h3>
       <p class="term-def">${L(x).d}</p>
-      ${LANG === "fr" && x.en ? `<p class="term-alt">🇬🇧 ${x.en.t} — ${x.en.d}</p>` : ""}
     </div>`).join("") || `<p style="color:var(--muted)">—</p>`;
 }
 
