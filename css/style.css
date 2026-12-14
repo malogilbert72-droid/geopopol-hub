@@ -3,7 +3,7 @@
   --serif: Georgia, "Palatino Linotype", "Book Antiqua", "Times New Roman", serif;
   --sans: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
   --radius: 6px;
-  --max-w: 1120px;
+  --max-w: 100%;
 }
 body[data-theme="dark"] {
   --bg: #10131c;
