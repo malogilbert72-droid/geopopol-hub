@@ -264,8 +264,8 @@ function pageCalendar() {
 }
 
 /* ===== Page: Tableau de bord ===== */
-const WIDGET_ORDER_DEF = ["horloges","notes","acces","stats","agenda"];
-const WIDGET_TITRES = {horloges:"🕐 Horloges mondiales", notes:"📝 Mes notes", acces:"⚡ Accès rapide", stats:"📊 État du site", agenda:"📅 Agenda diplomatique"};
+const WIDGET_ORDER_DEF = ["horloges","notes","acces","stats","agenda","flash","decouverte","quiz","compte"];
+const WIDGET_TITRES = {horloges:"🕐 Horloges mondiales", notes:"📝 Mes notes", acces:"⚡ Accès rapide", stats:"📊 État du site", agenda:"📅 Agenda diplomatique", flash:"🌋 Tensions du moment", decouverte:"🎲 Pays au hasard", quiz:"🧠 Quiz éclair", compte:"⏱ Compte à rebours"};
 
 function widgetConf() {
   try {
@@ -399,11 +399,100 @@ function renderWidgetAgenda() {
   <a class="mini agenda-link" href="#" data-goto="calendrier">Voir tout le calendrier →</a>`;
 }
 
+function renderWidgetFlash() {
+  const LVL = {high:{fr:"Grave", cls:"lv-high"}, mid:{fr:"Tension", cls:"lv-mid"}, frozen:{fr:"Gelé", cls:"lv-frozen"}};
+  const pick = [...TENSIONS].sort((a,b) => ["high","mid","frozen"].indexOf(a.level) - ["high","mid","frozen"].indexOf(b.level)).slice(0,5);
+  return `<div class="flash-list">
+    ${pick.map(tn => {
+      const lv = LVL[tn.level] || LVL.frozen;
+      const first = tn.d.fr.split(". ")[0].replace(/\s+$/,"") + ".";
+      return `<div class="flash-row" data-goto="diplomatie" role="link">
+        <span class="flash-lv ${lv.cls}">${lv.fr}</span>
+        <div class="flash-txt"><b>${tn.zone.fr}</b><span class="mini">${first}</span></div>
+      </div>`;
+    }).join("")}
+  </div>
+  <a class="mini agenda-link" href="#" data-goto="diplomatie">Toutes les tensions et conflits →</a>`;
+}
+
+let DECOUVERTE_PAYS = null;
+function renderWidgetDecouverte() {
+  if (!DECOUVERTE_PAYS) DECOUVERTE_PAYS = PAYS_ALL[Math.floor(Math.random() * PAYS_ALL.length)];
+  const p = DECOUVERTE_PAYS;
+  return `<div class="dec-card">
+    <div class="dec-head"><span class="dec-flag">${p.flag || "🏳️"}</span><span class="dec-name">${p.name.fr}</span></div>
+    <div class="dec-facts">
+      <span class="tag"><b>Capitale :</b> ${p.cap ? p.cap.split("(")[0].split(",")[0].trim() : "—"}</span>
+      <span class="tag"><b>Population :</b> ${p.pop || "—"}</span>
+      <span class="tag"><b>PIB/hab :</b> ${p.pibhab || "—"}</span>
+      <span class="tag"><b>Régime :</b> ${p.forme ? p.forme.split("(")[0].trim() : "—"}</span>
+    </div>
+    <div class="dec-btns">
+      <button class="chip" id="dec-redraw">🎲 Autre pays</button>
+      <button class="chip" data-goto-country="${p.id}">📖 Ouvrir le dossier</button>
+    </div>
+  </div>
+  <p class="mini">Une sélection aléatoire parmi les ${PAYS_ALL.length} dossiers, pour découvrir le monde petit à petit.</p>`;
+}
+
+let QUIZ_CUR = null;
+function quizNew() {
+  const pool = PAYS_ALL.filter(p => p.cap && p.name && p.name.fr);
+  const p = pool[Math.floor(Math.random() * pool.length)];
+  const ok = p.cap.split("(")[0].split(",")[0].trim();
+  const opts = [ok];
+  let guard = 0;
+  while (opts.length < 4 && guard++ < 200) {
+    const o = pool[Math.floor(Math.random() * pool.length)];
+    const c = o.cap.split("(")[0].split(",")[0].trim();
+    if (!opts.includes(c)) opts.push(c);
+  }
+  QUIZ_CUR = {nom: p.name.fr, id: p.id, ok, opts: opts.sort(() => Math.random() - 0.5), done: false, picked: null};
+}
+function renderWidgetQuiz() {
+  if (!QUIZ_CUR) quizNew();
+  const q = QUIZ_CUR;
+  let score = {ok: 0, tot: 0};
+  try { score = JSON.parse(localStorage.getItem("gp-quiz-score") || '{"ok":0,"tot":0}'); } catch (e) {}
+  return `<div class="quiz-q">Quelle est la capitale de <b>${q.nom}</b> ?</div>
+  <div class="quiz-opts">
+    ${q.opts.map((o, i) => `<button class="chip quiz-opt ${q.done ? (o === q.ok ? "good" : (q.picked === o ? "bad" : "")) : ""}" data-quiz-i="${i}" ${q.done ? "disabled" : ""}>${o}</button>`).join("")}
+  </div>
+  <div class="quiz-foot mini">
+    ${q.done ? (q.picked === q.ok ? "✅ Bravo, c'était bien " + q.ok + " !" : "❌ La bonne réponse était : " + q.ok) : "Choisissez une réponse."}
+    · Score : <b>${score.ok}/${score.tot}</b>
+    <button class="chip" id="quiz-next">${q.done ? "Question suivante →" : "Passer →"}</button>
+  </div>`;
+}
+
+function renderWidgetCompte() {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const evts = (typeof CALENDRIER_DIPLO !== "undefined" ? CALENDRIER_DIPLO : [])
+    .filter(e => e.date && !e.date.startsWith("rec-"))
+    .map(e => ({e, d: new Date(e.date + "T00:00:00")}))
+    .filter(x => x.d >= today)
+    .sort((a,b) => a.d - b.d)
+    .slice(0, 3);
+  if (!evts.length) return `<p class="mini">Aucun événement à venir dans l'agenda.</p>`;
+  return `<div class="compte-list">
+    ${evts.map(x => {
+      const jours = Math.round((x.d - today) / 86400000);
+      const tinfo = CAL_TYPES[x.e.type] || {fr:x.e.type, emoji:"•"};
+      const lbl = jours === 0 ? "Auj." : jours === 1 ? "J+1" : "J-" + jours;
+      return `<div class="compte-row" data-goto="calendrier" role="link">
+        <span class="compte-j ${jours <= 7 ? "soon" : ""}">${lbl}</span>
+        <div class="compte-txt"><b>${tinfo.emoji} ${x.e.titre}</b><span class="mini">${x.d.toLocaleDateString("fr-FR", {weekday:"long", day:"numeric", month:"long"})} · ${x.e.lieu}</span></div>
+      </div>`;
+    }).join("")}
+  </div>
+  <a class="mini agenda-link" href="#" data-goto="calendrier">Voir tout l'agenda →</a>`;
+}
+
 function pageDashboard() {
   const conf = widgetConf();
   const conf2 = {order: [...conf.order], hidden: [...conf.hidden]};
   const cols = parseInt(localStorage.getItem("gp-cols") || "1", 10);
-  const renderers = {horloges: renderWidgetHorloges, notes: renderWidgetNotes, acces: renderWidgetAcces, stats: renderWidgetStats, agenda: renderWidgetAgenda};
+  const renderers = {horloges: renderWidgetHorloges, notes: renderWidgetNotes, acces: renderWidgetAcces, stats: renderWidgetStats, agenda: renderWidgetAgenda, flash: renderWidgetFlash, decouverte: renderWidgetDecouverte, quiz: renderWidgetQuiz, compte: renderWidgetCompte};
   const block = (id) => `
     <div class="widget" data-widget="${id}">
       <div class="widget-head">
@@ -493,6 +582,30 @@ function bindDashboard() {
   const colsSel = $("#dash-cols");
   if (colsSel) colsSel.addEventListener("change", () => {
     localStorage.setItem("gp-cols", colsSel.value);
+    render();
+  });
+
+  const decBtn = $("#dec-redraw");
+  if (decBtn) decBtn.addEventListener("click", () => {
+    DECOUVERTE_PAYS = PAYS_ALL[Math.floor(Math.random() * PAYS_ALL.length)];
+    render();
+  });
+
+  $$(".quiz-opt[data-quiz-i]").forEach(btn => btn.addEventListener("click", () => {
+    if (!QUIZ_CUR || QUIZ_CUR.done) return;
+    const i = parseInt(btn.dataset.quizI, 10);
+    QUIZ_CUR.picked = QUIZ_CUR.opts[i];
+    QUIZ_CUR.done = true;
+    let score = {ok: 0, tot: 0};
+    try { score = JSON.parse(localStorage.getItem("gp-quiz-score") || '{"ok":0,"tot":0}'); } catch (e) {}
+    score.tot += 1;
+    if (QUIZ_CUR.picked === QUIZ_CUR.ok) score.ok += 1;
+    localStorage.setItem("gp-quiz-score", JSON.stringify(score));
+    render();
+  }));
+  const quizNext = $("#quiz-next");
+  if (quizNext) quizNext.addEventListener("click", () => {
+    quizNew();
     render();
   });
 

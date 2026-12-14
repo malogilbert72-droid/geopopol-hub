@@ -354,3 +354,37 @@ footer {
   .cal-item { flex-direction: column; }
   .cal-date { min-width: 0; }
 }
+
+/* ===== Widgets : tensions, découverte, quiz, compte à rebours ===== */
+.flash-list { display: grid; gap: 8px; }
+.flash-row { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; background: rgba(127,127,127,.06); cursor: pointer; }
+.flash-row:hover { background: rgba(200,164,77,.12); }
+.flash-lv { flex: 0 0 auto; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 3px 8px; border-radius: 999px; margin-top: 2px; }
+.lv-high { background: rgba(220,60,60,.16); color: #d84a4a; }
+.lv-mid { background: rgba(230,160,40,.16); color: #d9902a; }
+.lv-frozen { background: rgba(90,130,200,.16); color: #6d8fc9; }
+.flash-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.dec-card { display: flex; flex-direction: column; gap: 10px; }
+.dec-head { display: flex; align-items: center; gap: 12px; }
+.dec-flag { font-size: 40px; line-height: 1; }
+.dec-name { font-size: 19px; font-weight: 700; }
+.dec-facts { display: flex; flex-wrap: wrap; gap: 6px; }
+.dec-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.quiz-q { font-size: 15.5px; margin-bottom: 10px; }
+.quiz-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.quiz-opt { padding: 9px 10px; font-size: 14px; text-align: center; cursor: pointer; }
+.quiz-opt.good { background: rgba(60,170,90,.18); border-color: #3caa5a; color: #2f8f4b; }
+.quiz-opt.bad { background: rgba(220,60,60,.14); border-color: #d84a4a; color: #c74141; }
+.quiz-opt:disabled { cursor: default; }
+.quiz-foot { margin-top: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.compte-list { display: grid; gap: 8px; }
+.compte-row { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 8px; background: rgba(127,127,127,.06); cursor: pointer; }
+.compte-row:hover { background: rgba(200,164,77,.12); }
+.compte-j { flex: 0 0 auto; min-width: 44px; text-align: center; font-weight: 800; font-size: 13px; padding: 6px 8px; border-radius: 8px; background: rgba(90,130,200,.16); color: #6d8fc9; }
+.compte-j.soon { background: rgba(230,160,40,.2); color: #d9902a; }
+.compte-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+@media (max-width: 640px) { .quiz-opts { grid-template-columns: 1fr; } }
