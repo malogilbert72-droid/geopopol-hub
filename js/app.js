@@ -136,7 +136,7 @@ const HEURE = 60 * 60 * 1000;
 function startAutoRefresh() {
   chargerLive();
   setInterval(() => chargerLive(), HEURE);
-  setInterval(verifierNouvelleVersion, HEURE);
+  setInterval(verifierNouvelleVersion, DIX_MIN);
   setInterval(() => { if (CURRENT_PAGE === "calendrier" || CURRENT_PAGE === "dashboard") render(); }, HEURE);
 }
 
@@ -241,6 +241,8 @@ function pageConflits() {
         <h4>🎯 Enjeux</h4><p>${c.enjeux}</p>
         <h4>🗓️ Chronologie</h4>
         <div class="chrono-list">${c.chrono.map(x => `<div class="chrono-item"><span class="chrono-d">${x.d}</span><span class="chrono-t">${x.t}</span></div>`).join("")}</div>
+        <h4>🔔 Actualités récentes <span class="mini">(mise à jour toutes les 10 min)</span></h4>
+        <div class="news-live" data-news="${c.id}"><p class="mini">Chargement des actualités…</p></div>
         <h4>🔮 Scénarios</h4><p>${c.scenarios}</p>
         ${paysLinks ? `<p class="mini conflict-pays">Dossiers pays liés : ${paysLinks}</p>` : ""}
       </div>
@@ -252,7 +254,71 @@ function pageConflits() {
     <div class="chips">
       ${chips.map(ch => `<button class="chip ${CONFLIT_FILTER === ch.id ? "active" : ""}" data-conflit-type="${ch.id}">${ch.label}</button>`).join("")}
     </div>
+    <div class="news-stamp">🔔 Chaque conflit affiche un fil d'actualités en direct, vérifié automatiquement toutes les 10 minutes. <span id="news-maj">…</span>
+      <button class="chip" id="news-refresh">⟳ Actualiser maintenant</button>
+    </div>
     <div class="conflicts-list">${cards}</div>`;
+}
+
+/* ===== Actualités en direct des conflits (rafraîchies toutes les 10 minutes) ===== */
+const DIX_MIN = 10 * 60 * 1000;
+const NEWS_QUERIES = {
+  "ukraine-russie":"Ukraine Russie guerre",
+  "moyen-orient":"Gaza Israël Hamas Iran",
+  "soudan":"Soudan guerre armée FSR",
+  "rdc-grands-lacs":"RDC M23 Kivu Rwanda",
+  "sahel":"Sahel Mali Burkina Faso jihadisme",
+  "haiti":"Haïti gangs Port-au-Prince",
+  "syrie":"Syrie transition Damas",
+  "taiwan":"Taïwan Chine tension",
+  "mer-chine-meridionale":"mer de Chine méridionale Philippines",
+  "coree-nord":"Corée du Nord missile Kim",
+  "cachemire":"Cachemire Inde Pakistan",
+  "caucase":"Arménie Azerbaïdjan Caucase",
+  "venezuela-guyana":"Venezuela Guyana Essequibo",
+  "yemen":"Yémen Houthis mer Rouge",
+  "arctique":"Arctique Russie OTAN Groenland"
+};
+function newsCache() { try { return JSON.parse(localStorage.getItem("gp-news") || "{}"); } catch (e) { return {}; } }
+async function fetchNewsFor(id) {
+  const q = NEWS_QUERIES[id];
+  if (!q) return null;
+  const rss = "https://news.google.com/rss/search?q=" + encodeURIComponent(q) + "&hl=fr&gl=FR&ceid=FR:fr";
+  try {
+    const r = await fetch("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(rss));
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (j.status !== "ok" || !j.items || !j.items.length) return null;
+    return j.items.slice(0, 3).map(it => ({t: it.title, u: it.link, d: it.pubDate}));
+  } catch (e) { return null; }
+}
+function newsHtml(c) {
+  if (!c || c.err) return `<p class="mini">Flux momentanément indisponible — <a href="#" data-goto="sources">voir les sources</a>.</p>`;
+  if (!c.items || !c.items.length) return `<p class="mini">Aucun article récent pour ce conflit.</p>`;
+  return `<ul class="news-list">${c.items.map(it => `
+    <li><a href="${it.u}" target="_blank" rel="noopener">${it.t}</a>
+    <span class="mini">${new Date(it.d).toLocaleDateString("fr-FR", {day:"numeric", month:"short"})}</span></li>`).join("")}</ul>`;
+}
+async function loadConflitNews(force) {
+  const els = $$("[data-news]");
+  if (!els.length) return;
+  const cache = newsCache();
+  const now = Date.now();
+  const ids = els.map(el => el.dataset.news).filter(id => force || !cache[id] || now - (cache[id].t || 0) > DIX_MIN);
+  if (!ids.length) { updateNewsStamp(cache); return; }
+  for (const id of ids) {
+    const items = await fetchNewsFor(id);
+    cache[id] = {items, t: Date.now(), err: !items};
+  }
+  localStorage.setItem("gp-news", JSON.stringify(cache));
+  const cache2 = newsCache();
+  els.forEach(el => { el.innerHTML = newsHtml(cache2[el.dataset.news]); });
+  updateNewsStamp(cache2);
+}
+function updateNewsStamp(cache) {
+  const maj = $("#news-maj");
+  if (maj) maj.textContent = "Dernière vérification : " + new Date().toLocaleTimeString("fr-FR", {hour:"2-digit", minute:"2-digit"});
+  localStorage.setItem("gp-news", JSON.stringify(cache));
 }
 
 /* ===== Page: Calendrier de la diplomatie ===== */
@@ -970,6 +1036,18 @@ function bindPage() {
     render();
     window.scrollTo(0, 0);
   }));
+
+  const newsRefresh = $("#news-refresh");
+  if (newsRefresh) newsRefresh.addEventListener("click", () => {
+    newsRefresh.textContent = "⟳ Vérification…";
+    loadConflitNews(true).then(() => render());
+  });
+  if (CURRENT_PAGE === "conflits") {
+    loadConflitNews(false);
+    if (!window.__newsTimer) window.__newsTimer = setInterval(() => {
+      if (CURRENT_PAGE === "conflits") loadConflitNews(false);
+    }, DIX_MIN);
+  }
   const lexSearch = $("#lex-search");
   if (lexSearch) {
     lexSearch.addEventListener("input", () => renderLexTerms(lexSearch.value));

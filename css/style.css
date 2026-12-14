@@ -404,3 +404,12 @@ footer {
 .conflict-pays a { color: var(--ink, #8fa3c8); text-decoration: none; margin-right: 4px; }
 .conflict-pays a:hover { text-decoration: underline; }
 @media (max-width: 640px) { .chrono-item { grid-template-columns: 1fr; gap: 2px; } }
+
+/* ===== Actualités en direct des conflits ===== */
+.news-stamp { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: rgba(200,164,77,.1); border: 1px solid rgba(200,164,77,.3); border-radius: 10px; padding: 10px 14px; margin: 14px 0 18px; font-size: 13.5px; }
+.news-stamp #news-maj { color: var(--muted); font-size: 12.5px; }
+.news-live ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.news-live li { display: flex; gap: 10px; align-items: baseline; padding: 7px 10px; border-radius: 8px; background: rgba(127,127,127,.06); }
+.news-live li a { color: var(--ink, #8fa3c8); text-decoration: none; font-size: 14px; line-height: 1.45; }
+.news-live li a:hover { text-decoration: underline; }
+.news-live li .mini { flex: 0 0 auto; }
