@@ -2,7 +2,7 @@
 const LEXIQUE2 = [
   // ===== Espionnage & renseignement =====
   {cat:"espionnage", fr:{t:"Renseignement", d:"Collecte et analyse d'informations sur l'adversaire : humain (agents), technique (satellites, écoutes), source ouverte (OSINT)."}, en:{t:"Intelligence", d:"Collecting and analysing adversary information: human (agents), technical (satellites, taps), open-source (OSINT)."}},
-  {cat:"espionnage", fr:{t:"Service de renseignement", d:"Organisme d'État dédié : CIA, MI6, Mossad, DGSE, FSB, MSS chinois. Espionnage extérieur, contre-espionnage, renseignement intérieur.", en:"A state body: CIA, MI6, Mossad, DGSE, FSB, China's MSS. Foreign espionage, counter-intelligence, domestic intelligence."}},
+  {cat:"espionnage", fr:{t:"Service de renseignement", d:"Organisme d'État dédié : CIA, MI6, Mossad, DGSE, FSB, MSS chinois. Espionnage extérieur, contre-espionnage, renseignement intérieur."}, en:{t:"Intelligence service", d:"A state body: CIA, MI6, Mossad, DGSE, FSB, China's MSS. Foreign espionage, counter-intelligence, domestic intelligence."}},
   {cat:"espionnage", fr:{t:"Taupe / agent dormant", d:"Agent infiltré de longue date dans une institution adverse, sans activité jusqu'à son activation (les Cinq de Cambridge)."}, en:{t:"Mole / sleeper agent", d:"A long-term infiltrated agent inside an enemy institution, dormant until activation (the Cambridge Five)."}},
   {cat:"espionnage", fr:{t:"Cyberespionnage", d:"Vol massif de secrets par intrusions informatiques : APT chinoises, vols de propriété intellectuelle, piratages d'entreprises et de ministères."}, en:{t:"Cyber-espionage", d:"Massive theft of secrets through intrusions: Chinese APTs, intellectual-property theft, hacks of companies and ministries."}},
   {cat:"espionnage", fr:{t:"Guerre cyber / APT", d:"Groupes persistants avancés (APT) : infiltration longue durée d'infrastructures critiques (SolarWinds, Colonial Pipeline)."}, en:{t:"Cyber warfare / APT", d:"Advanced persistent threats (APTs): long-term infiltration of critical infrastructure (SolarWinds, Colonial Pipeline)."}},
@@ -11,7 +11,7 @@ const LEXIQUE2 = [
 
   // ===== Espace =====
   {cat:"espace", fr:{t:"Militarisation de l'espace", d:"Satellites militaires, armes antisatellites (Chine 2007, Inde 2019, Russie 2021), Force spatiale américaine (2019)."}, en:{t:"Militarisation of space", d:"Military satellites, anti-satellite weapons (China 2007, India 2019, Russia 2021), the US Space Force (2019)."}},
-  {cat:"espace", fr:{t:"Course lunaire", d:"Rivalité Chine-USA pour la Lune (programme Artemis contre ILRS chinois-russe) : bases, minerais, prestige.", en:"The moon race", t2:null, d:"The US-China lunar rivalry (Artemis vs the Chinese-Russian ILRS): bases, minerals, prestige."}},
+  {cat:"espace", fr:{t:"Course lunaire", d:"Rivalité Chine-USA pour la Lune (programme Artemis contre ILRS chinois-russe) : bases, minerais, prestige."}, en:{t:"The moon race", d:"The US-China lunar rivalry (Artemis vs the Chinese-Russian ILRS): bases, minerals, prestige."}},
   {cat:"espace", fr:{t:"Satellites commerciaux", d:"Starlink américain, constellations chinoises : la guerre en Ukraine a prouvé leur rôle stratégique (communications de front)."}, en:{t:"Commercial satellites", d:"Starlink, Chinese constellations: the Ukraine war proved their strategic role (front-line communications)."}},
 
   // ===== Mer & océans =====
