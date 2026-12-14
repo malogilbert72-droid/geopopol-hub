@@ -13,6 +13,7 @@ const L = (obj) => (obj && (obj[LANG] ?? obj.fr)) || "";
 
 /* ===== Données fusionnées ===== */
 const DOSSIERS_PLUS_ALL = typeof DOSSIERS_PLUS !== "undefined" ? DOSSIERS_PLUS : {};
+const DOSSIERS_PLUS2_ALL = typeof DOSSIERS_PLUS2 !== "undefined" ? DOSSIERS_PLUS2 : {};
 const MAJOR_REGIONS = {usa:"ameriques", bresil:"ameriques", chine:"asie", inde:"asie", japon:"asie",
   turquie:"asie", iran:"asie", israel:"asie", arabie:"asie", russie:"europe", uk:"europe", ue:"europe"};
 const REGION_OVERRIDES = {australie:"oceanie", "nouvelle-zelande":"oceanie"};
@@ -24,7 +25,7 @@ const PAYS_ALL = [
   ...PAYS_AFRIQUE.map(p => ({...p, region:"afrique"})),
   ...PAYS_ASIE.map(p => ({...p, region: REGION_OVERRIDES[p.id] || "asie"})),
   ...PAYS_OCEANIE.map(p => ({...p, region:"oceanie"}))
-].map(p => Object.assign(p, DOSSIERS_PLUS_ALL[p.id] || {}));
+].map(p => Object.assign(p, DOSSIERS_PLUS_ALL[p.id] || {}, DOSSIERS_PLUS2_ALL[p.id] || {}));
 const LEX_ALL = LEXIQUE.concat(LEXIQUE2 || [], LEXIQUE3 || []);
 const ORGS_ALL = ORGANISATIONS.concat(ORG_SUPP || []);
 
@@ -131,6 +132,7 @@ function startAutoRefresh() {
   chargerLive();
   setInterval(() => chargerLive(), HEURE);
   setInterval(verifierNouvelleVersion, HEURE);
+  setInterval(() => { if (CURRENT_PAGE === "calendrier" || CURRENT_PAGE === "dashboard") render(); }, HEURE);
 }
 
 async function verifierNouvelleVersion() {
@@ -188,14 +190,77 @@ function render() {
   else if (CURRENT_PAGE === "pays") c.innerHTML = CURRENT_COUNTRY ? pagePaysDetail(CURRENT_COUNTRY) : pagePays();
   else if (CURRENT_PAGE === "alliances") c.innerHTML = pageAlliances();
   else if (CURRENT_PAGE === "diplomatie") c.innerHTML = pageDiplomatie();
+  else if (CURRENT_PAGE === "calendrier") c.innerHTML = pageCalendar();
   else if (CURRENT_PAGE === "sources") c.innerHTML = pageSources();
   bindPage();
   chargerLive();
 }
 
+/* ===== Page: Calendrier de la diplomatie ===== */
+const CAL_TYPES = {
+  "Sommet": {fr:"Sommet", emoji:"🤝"},
+  "Sécurité": {fr:"Sécurité", emoji:"🛡️"},
+  "Économie": {fr:"Économie", emoji:"💰"},
+  "Climat": {fr:"Climat", emoji:"🌍"},
+  "Élection": {fr:"Élection", emoji:"🗳️"},
+  "ONU": {fr:"ONU", emoji:"🕊️"},
+  "Recurrent": {fr:"Récurrence annuelle", emoji:"🔁"}
+};
+let CAL_FILTER = "all";
+
+function calEventDate(e) {
+  if (e.date && e.date.startsWith("rec-")) return null;
+  return e.date ? new Date(e.date + "T00:00:00") : null;
+}
+function calFin(e) {
+  return e.fin ? new Date(e.fin + "T23:59:59") : null;
+}
+function pageCalendar() {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const fmtDate = (d) => d.toLocaleDateString("fr-FR", {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+  const chips = ["all", ...Object.keys(CAL_TYPES)].map(tp =>
+    `<button class="chip ${CAL_FILTER === tp ? "active" : ""}" data-cal-type="${tp}">${tp === "all" ? "Tous" : (CAL_TYPES[tp].emoji + " " + CAL_TYPES[tp].fr)}</button>`).join("");
+  const events = CALENDRIER_DIPLO.filter(e => CAL_FILTER === "all" || e.type === CAL_FILTER);
+  const dated = events.filter(e => calEventDate(e))
+    .map(e => ({e, d: calEventDate(e), f: calFin(e)}))
+    .sort((a,b) => a.d - b.d);
+  dated.forEach(x => { if (x.f) x.d2 = x.f.toLocaleDateString("fr-FR", {day:"numeric", month:"long", year:"numeric"}); });
+  const upcoming = dated.filter(x => x.f ? x.f >= today : x.d >= today);
+  const past = dated.filter(x => x.f ? x.f < today : x.d < today).reverse();
+  const recurrents = events.filter(e => e.date && e.date.startsWith("rec-"));
+  const card = (x, past) => {
+    const tinfo = CAL_TYPES[x.e.type] || {fr:x.e.type, emoji:"•"};
+    const dates = x.f ? fmtDate(x.d) + " → " + x.d2 : fmtDate(x.d);
+    return `<div class="cal-item ${past ? "cal-past" : "cal-soon"}">
+      <div class="cal-date"><span class="cal-emoji">${tinfo.emoji}</span>${dates}</div>
+      <div class="cal-main">
+        <h4>${x.e.titre}</h4>
+        <p class="cal-lieu">📍 ${x.e.lieu}</p>
+        <p class="cal-desc">${x.e.desc}</p>
+        <span class="tag cal-tag">${tinfo.fr}</span>
+      </div>
+    </div>`;
+  };
+  return `
+    <h2 class="section-title">Calendrier de la diplomatie et de la géopolitique</h2>
+    <p class="section-sub">Sommets, conférences, élections et grands rendez-vous internationaux. Actualisé chaque heure (rechargement automatique) et à chaque publication.</p>
+    <div class="cal-chips">${chips}</div>
+    <h3 class="cal-h3">🔴 À venir</h3>
+    <div class="cal-list">${upcoming.length ? upcoming.map(x => card(x, false)).join("") : `<p class="mini">Aucun événement à venir dans cette catégorie.</p>`}</div>
+    <h3 class="cal-h3">🔁 Rendez-vous annuels</h3>
+    <div class="cal-list">${recurrents.length ? recurrents.map(e => {
+      const tinfo = CAL_TYPES[e.type] || {fr:e.type, emoji:"•"};
+      return `<div class="cal-item cal-rec"><div class="cal-date"><span class="cal-emoji">${tinfo.emoji}</span>Chaque année</div>
+        <div class="cal-main"><h4>${e.titre}</h4><p class="cal-lieu">📍 ${e.lieu}</p><p class="cal-desc">${e.desc}</p><span class="tag cal-tag">${tinfo.fr}</span></div></div>`;
+    }).join("") : `<p class="mini">—</p>`}</div>
+    <h3 class="cal-h3">⏳ Passés</h3>
+    <div class="cal-list">${past.length ? past.map(x => card(x, true)).join("") : `<p class="mini">—</p>`}</div>
+    <p class="mini">Sources : UNFCCC, ONU, OTAN, G7/G20 (sites officiels des présidences), gouvernement français (diplomatie.gouv.fr), presse internationale de référence. Les dates annoncées peuvent évoluer.</p>`;
+}
+
 /* ===== Page: Tableau de bord ===== */
-const WIDGET_ORDER_DEF = ["horloges","notes","acces","stats"];
-const WIDGET_TITRES = {horloges:"🕐 Horloges mondiales", notes:"📝 Mes notes", acces:"⚡ Accès rapide", stats:"📊 État du site"};
+const WIDGET_ORDER_DEF = ["horloges","notes","acces","stats","agenda"];
+const WIDGET_TITRES = {horloges:"🕐 Horloges mondiales", notes:"📝 Mes notes", acces:"⚡ Accès rapide", stats:"📊 État du site", agenda:"📅 Agenda diplomatique"};
 
 function widgetConf() {
   try {
@@ -305,9 +370,35 @@ function renderWidgetStats() {
   <p class="live-note">⟳ Le site vérifie toutes les heures si de nouvelles données sont disponibles (population, superficie, monnaies, langues, fuseaux) via l'API publique restcountries.com. Dernière vérification : <span id="live-maj">—</span></p>`;
 }
 
+function renderWidgetAgenda() {
+  const today = new Date(); today.setHours(0,0,0,0);
+  const evts = (typeof CALENDRIER_DIPLO !== "undefined" ? CALENDRIER_DIPLO : [])
+    .filter(e => e.date && !e.date.startsWith("rec-"))
+    .map(e => ({e, d: new Date(e.date + "T00:00:00"), f: e.fin ? new Date(e.fin + "T23:59:59") : null}))
+    .filter(x => (x.f || x.d) >= today)
+    .sort((a,b) => a.d - b.d)
+    .slice(0, 5);
+  if (!evts.length) return `<p class="mini">Aucun événement à venir.</p>`;
+  return `<div class="agenda-mini">
+    ${evts.map(x => {
+      const tinfo = CAL_TYPES[x.e.type] || {fr:x.e.type, emoji:"•"};
+      return `<div class="agenda-row" data-goto="calendrier" role="link">
+        <span class="agenda-emoji">${tinfo.emoji}</span>
+        <div class="agenda-txt">
+          <b>${x.e.titre}</b>
+          <span class="mini">${x.d.toLocaleDateString("fr-FR", {day:"numeric", month:"long", year:"numeric"})}${x.f ? " → " + x.f.toLocaleDateString("fr-FR", {day:"numeric", month:"long"}) : ""} · ${x.e.lieu}</span>
+        </div>
+      </div>`;
+    }).join("")}
+  </div>
+  <a class="mini agenda-link" href="#" data-goto="calendrier">Voir tout le calendrier →</a>`;
+}
+
 function pageDashboard() {
   const conf = widgetConf();
   const conf2 = {order: [...conf.order], hidden: [...conf.hidden]};
+  const cols = parseInt(localStorage.getItem("gp-cols") || "1", 10);
+  const renderers = {horloges: renderWidgetHorloges, notes: renderWidgetNotes, acces: renderWidgetAcces, stats: renderWidgetStats, agenda: renderWidgetAgenda};
   const block = (id) => `
     <div class="widget" data-widget="${id}">
       <div class="widget-head">
@@ -318,7 +409,15 @@ function pageDashboard() {
           <button class="w-btn" data-w-hide="${id}" title="Masquer">✕</button>
         </span>
       </div>
-      <div class="widget-body">${({horloges: renderWidgetHorloges, notes: renderWidgetNotes, acces: renderWidgetAcces, stats: renderWidgetStats})[id]()}</div>
+      <div class="widget-body">${renderers[id]()}</div>
+    </div>`;
+  const allIds = [...WIDGET_ORDER_DEF, ...conf2.hidden.filter(id => !WIDGET_ORDER_DEF.includes(id))];
+  const missing = allIds.filter(id => !conf2.order.includes(id) && !conf2.hidden.includes(id));
+  const addable = [...conf2.hidden, ...missing].filter(id => WIDGET_TITRES[id]);
+  const addBar = `
+    <div class="widget-add">
+      <span>➕ Ajouter un widget :</span>
+      ${addable.length ? addable.map(id => `<button class="chip" data-w-add="${id}">+ ${WIDGET_TITRES[id]}</button>`).join("") : `<span class="mini">Tous les widgets sont affichés.</span>`}
     </div>`;
   const hiddenBar = conf2.hidden.length ? `
     <div class="widget-hidden">
@@ -329,8 +428,18 @@ function pageDashboard() {
   const visible = conf2.order.filter(id => !conf2.hidden.includes(id));
   return `
     <h2 class="section-title">Tableau de bord</h2>
-    <p class="section-sub">Personnalisez vos widgets : montez ▲, descendez ▼, masquez ✕, réaffichez depuis la barre en bas.</p>
-    <div class="widgets-grid">${visible.map(block).join("")}</div>
+    <p class="section-sub">Personnalisez vos widgets : montez ▲, descendez ▼, masquez ✕, ajoutez-en d'autres, et choisissez le nombre de colonnes.</p>
+    <div class="dash-tools">
+      <label class="mini">Colonnes :
+        <select id="dash-cols">
+          <option value="1" ${cols === 1 ? "selected" : ""}>1</option>
+          <option value="2" ${cols === 2 ? "selected" : ""}>2</option>
+          <option value="3" ${cols === 3 ? "selected" : ""}>3</option>
+        </select>
+      </label>
+      ${addBar}
+    </div>
+    <div class="widgets-grid cols-${cols}">${visible.map(block).join("")}</div>
     ${hiddenBar}`;
 }
 
@@ -366,6 +475,21 @@ function bindDashboard() {
     localStorage.removeItem("gp-widgets");
     render();
   }));
+
+  document.querySelectorAll("[data-w-add]").forEach(btn => btn.addEventListener("click", () => {
+    const id = btn.dataset.wAdd;
+    const conf = widgetConf();
+    conf.hidden = conf.hidden.filter(h => h !== id);
+    if (!conf.order.includes(id)) conf.order.push(id);
+    saveWidgetConf(conf.order, conf.hidden);
+    render();
+  }));
+
+  const colsSel = $("#dash-cols");
+  if (colsSel) colsSel.addEventListener("change", () => {
+    localStorage.setItem("gp-cols", colsSel.value);
+    render();
+  });
 
   const noteNew = $("#note-new");
   if (noteNew) noteNew.addEventListener("click", () => {
@@ -663,6 +787,10 @@ function bindPage() {
   }));
   $$("[data-region]").forEach(el => el.addEventListener("click", () => {
     PAYS_REGION = el.dataset.region;
+    render();
+  }));
+  $$("[data-cal-type]").forEach(el => el.addEventListener("click", () => {
+    CAL_FILTER = el.dataset.calType;
     render();
   }));
   const lexSearch = $("#lex-search");
