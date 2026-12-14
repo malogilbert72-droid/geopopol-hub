@@ -1404,11 +1404,125 @@ function initGlobalSearch() {
   });
 }
 
+const IA_SYSTEM = "Tu es l'assistant pédagogique du site « Géopolitique & Politique ». Réponds dans la langue de la question (français par défaut), de façon claire, structurée et concise (200 mots maximum), avec des exemples concrets et récents. Utilise des listes à tirets si utile.";
+
+function iaContexte() {
+  if (window.__iaNoCtx) return "";
+  if (CURRENT_PAGE === "pays" && CURRENT_COUNTRY) {
+    const p = PAYS_ALL.find(x => x.id === CURRENT_COUNTRY);
+    if (p) return `L'utilisateur consulte le dossier du pays : ${L(p.name)}${p.forme ? " (" + p.forme + ")" : ""}.`;
+  }
+  if (CURRENT_PAGE === "lexique") {
+    const q = ($("#lex-search") || {}).value || "";
+    return `L'utilisateur parcourt le lexique de géopolitique (275 notions)${q ? `, recherche en cours : « ${q} »` : ""}.`;
+  }
+  if (CURRENT_PAGE === "conflits") return "L'utilisateur consulte la page Conflits & tensions du site.";
+  if (CURRENT_PAGE === "calendrier") return "L'utilisateur consulte le calendrier diplomatique du site.";
+  if (CURRENT_PAGE === "dashboard") return "L'utilisateur est sur le tableau de bord du site (widgets : devises, une du monde, vigilance…).";
+  return "";
+}
+
+function iaMsg(role, txt) {
+  const box = $("#ia-msgs");
+  if (!box) return;
+  const div = document.createElement("div");
+  div.className = "ia-msg ia-" + role;
+  div.textContent = txt;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+  return div;
+}
+
+async function iaSend() {
+  const input = $("#ia-input");
+  const prompt = (input.value || "").trim();
+  if (!prompt) return;
+  input.value = "";
+  iaMsg("user", prompt);
+  const ctx = iaContexte();
+  const userContent = (ctx ? `[Contexte : ${ctx}]\n\n` : "") + prompt;
+
+  const key = localStorage.getItem("gp-ia-key");
+  if (!key) {
+    try { await navigator.clipboard.writeText(prompt); } catch (e) {}
+    iaMsg("bot", "Aucune clé API configurée : ta question a été copiée, Le Chat de Mistral s'ouvre dans un nouvel onglet. (Pour une réponse intégrée ici, ajoute une clé gratuite via ⚙️ Clé API.)");
+    window.open("https://chat.mistral.ai", "_blank", "noopener");
+    return;
+  }
+
+  const loading = iaMsg("bot", "…");
+  try {
+    window.__iaHist = window.__iaHist || [];
+    const res = await fetch("https://api.mistral.ai/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+      body: JSON.stringify({
+        model: "mistral-small-latest",
+        messages: [
+          { role: "system", content: IA_SYSTEM },
+          ...window.__iaHist.slice(-6),
+          { role: "user", content: userContent }
+        ],
+        max_tokens: 700,
+        temperature: 0.4
+      })
+    });
+    if (!res.ok) {
+      const errTxt = res.status === 401 ? "Clé API invalide (vérifie ⚙️)." : "Erreur API (" + res.status + "). Réessaie ou passe par Le Chat.";
+      throw new Error(errTxt);
+    }
+    const data = await res.json();
+    const rep = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content || "Réponse vide.").trim();
+    if (loading) loading.remove();
+    iaMsg("bot", rep);
+    window.__iaHist.push({ role: "user", content: userContent }, { role: "assistant", content: rep });
+  } catch (err) {
+    if (loading) loading.remove();
+    iaMsg("bot", err.message + " Tu peux poser la question dans Le Chat : " + prompt);
+  }
+}
+
+function initIaAssistant() {
+  const fab = $("#ia-fab");
+  const panel = $("#ia-panel");
+  if (!fab || !panel) return;
+  fab.addEventListener("click", () => {
+    panel.classList.toggle("hidden");
+    if (!panel.classList.contains("hidden")) {
+      const ctx = iaContexte();
+      $("#ia-ctx").textContent = ctx ? "Contexte : " + ctx.replace(/^L'utilisateur /, "") : "Contexte : aucun (ouvre un pays ou le lexique pour guider l'IA).";
+      $("#ia-ctx-clear").classList.toggle("hidden", !ctx);
+      $("#ia-key-state").textContent = localStorage.getItem("gp-ia-key") ? "✓" : "(absente)";
+      $("#ia-input").focus();
+    }
+  });
+  $("#ia-close").addEventListener("click", () => panel.classList.add("hidden"));
+  $("#ia-ctx-clear").addEventListener("click", () => {
+    window.__iaNoCtx = true;
+    $("#ia-ctx").textContent = "Contexte retiré.";
+    $("#ia-ctx-clear").classList.add("hidden");
+  });
+  $("#ia-send").addEventListener("click", iaSend);
+  $("#ia-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); iaSend(); }
+  });
+  const keyInput = $("#ia-key");
+  const saved = localStorage.getItem("gp-ia-key");
+  if (saved) keyInput.value = saved;
+  keyInput.addEventListener("change", () => {
+    const v = keyInput.value.trim();
+    if (v) { localStorage.setItem("gp-ia-key", v); $("#ia-key-state").textContent = "✓"; }
+    else { localStorage.removeItem("gp-ia-key"); $("#ia-key-state").textContent = "(absente)"; }
+  });
+  $("#ia-key-toggle").addEventListener("click", () => $("#ia-key-box").classList.toggle("hidden"));
+}
+
 function initApp() {
   $("#lang-toggle").addEventListener("click", () => setLang(LANG === "fr" ? "en" : "fr"));
   $("#theme-toggle").addEventListener("click", () =>
     setTheme(document.body.dataset.theme === "dark" ? "light" : "dark"));
   initGlobalSearch();
+  initIaAssistant();
   const toTop = $("#to-top");
   if (toTop) {
     toTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));

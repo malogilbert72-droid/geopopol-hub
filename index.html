@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
   <title>Géopolitique &amp; Politique</title>
-  <link rel="stylesheet" href="css/style.css?v=2026-12-14.29">
+  <link rel="stylesheet" href="css/style.css?v=2026-12-14.30">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
   <meta name="theme-color" content="#1f6feb">
@@ -60,6 +60,31 @@
 
     <main id="content"></main>
 
+    <button id="ia-fab" title="Assistant IA">✨</button>
+    <div id="ia-panel" class="hidden">
+      <div class="ia-head">
+        <span class="ia-title">✨ Assistant IA — Mistral</span>
+        <button id="ia-close" title="Fermer">✕</button>
+      </div>
+      <div class="ia-context">
+        <span id="ia-ctx" class="mini"></span>
+        <button id="ia-ctx-clear" class="hidden" title="Retirer le contexte">✕ contexte</button>
+      </div>
+      <div id="ia-msgs"></div>
+      <textarea id="ia-input" rows="3" placeholder="Pose ta question sur une notion, un pays, un concept…"></textarea>
+      <div class="ia-actions">
+        <button id="ia-send">Envoyer</button>
+        <a id="ia-lechat" href="https://chat.mistral.ai" target="_blank" rel="noopener">Ouvrir Le Chat ↗</a>
+      </div>
+      <div class="ia-key">
+        <button id="ia-key-toggle">⚙️ Clé API <span id="ia-key-state"></span></button>
+        <div id="ia-key-box" class="hidden">
+          <input id="ia-key" type="password" placeholder="Colle ta clé API Mistral (elle reste sur ton appareil)">
+          <div class="ia-key-note mini">La clé est stockée uniquement dans ton navigateur (localStorage), jamais envoyée ailleurs qu'à l'API Mistral. Obtenez-en une gratuite sur <a href="https://console.mistral.ai" target="_blank" rel="noopener">console.mistral.ai</a>. Sans clé, « Envoyer » ouvre ta question dans Le Chat.</div>
+        </div>
+      </div>
+    </div>
+
     <button id="to-top" title="Haut de page" class="hidden">↑</button>
 
     <footer>
@@ -68,30 +93,30 @@
   </div>
 
   <script src="js/config.js"></script>
-  <script>window.BUILD_ID = "2026-12-14.29";</script>
-  <script src="data/data-lexique.js?v=2026-12-14.29"></script>
-  <script src="data/data-lexique-2.js?v=2026-12-14.29"></script>
-  <script src="data/data-lexique-3.js?v=2026-12-14.29"></script>
-  <script src="data/data-dossiers-plus.js?v=2026-12-14.29"></script>
-  <script src="data/data-dossiers-plus-2.js?v=2026-12-14.29"></script>
-  <script src="data/data-dossiers-plus-3.js?v=2026-12-14.29"></script>
-  <script src="data/data-dossiers-plus-4.js?v=2026-12-14.29"></script>
-  <script src="data/data-dossiers-plus-5.js?v=2026-12-14.29"></script>
-  <script src="data/data-dossiers-plus-6.js?v=2026-12-14.29"></script>
-  <script src="data/data-dossiers-plus-7.js?v=2026-12-14.29"></script>
-  <script src="data/data-calendrier.js?v=2026-12-14.29"></script>
-  <script src="data/data-pays.js?v=2026-12-14.29"></script>
-  <script src="data/data-pays-europe.js?v=2026-12-14.29"></script>
-  <script src="data/data-pays-ameriques.js?v=2026-12-14.29"></script>
-  <script src="data/data-pays-afrique.js?v=2026-12-14.29"></script>
-  <script src="data/data-pays-asie.js?v=2026-12-14.29"></script>
-  <script src="data/data-pays-oceanie.js?v=2026-12-14.29"></script>
-  <script src="data/data-diplomatie.js?v=2026-12-14.29"></script>
-  <script src="data/data-conflits.js?v=2026-12-14.29"></script>
-  <script src="data/data-alliances.js?v=2026-12-14.29"></script>
-  <script src="data/data-sources.js?v=2026-12-14.29"></script>
+  <script>window.BUILD_ID = "2026-12-14.30";</script>
+  <script src="data/data-lexique.js?v=2026-12-14.30"></script>
+  <script src="data/data-lexique-2.js?v=2026-12-14.30"></script>
+  <script src="data/data-lexique-3.js?v=2026-12-14.30"></script>
+  <script src="data/data-dossiers-plus.js?v=2026-12-14.30"></script>
+  <script src="data/data-dossiers-plus-2.js?v=2026-12-14.30"></script>
+  <script src="data/data-dossiers-plus-3.js?v=2026-12-14.30"></script>
+  <script src="data/data-dossiers-plus-4.js?v=2026-12-14.30"></script>
+  <script src="data/data-dossiers-plus-5.js?v=2026-12-14.30"></script>
+  <script src="data/data-dossiers-plus-6.js?v=2026-12-14.30"></script>
+  <script src="data/data-dossiers-plus-7.js?v=2026-12-14.30"></script>
+  <script src="data/data-calendrier.js?v=2026-12-14.30"></script>
+  <script src="data/data-pays.js?v=2026-12-14.30"></script>
+  <script src="data/data-pays-europe.js?v=2026-12-14.30"></script>
+  <script src="data/data-pays-ameriques.js?v=2026-12-14.30"></script>
+  <script src="data/data-pays-afrique.js?v=2026-12-14.30"></script>
+  <script src="data/data-pays-asie.js?v=2026-12-14.30"></script>
+  <script src="data/data-pays-oceanie.js?v=2026-12-14.30"></script>
+  <script src="data/data-diplomatie.js?v=2026-12-14.30"></script>
+  <script src="data/data-conflits.js?v=2026-12-14.30"></script>
+  <script src="data/data-alliances.js?v=2026-12-14.30"></script>
+  <script src="data/data-sources.js?v=2026-12-14.30"></script>
   <script src="js/i18n.js"></script>
-  <script src="js/app.js?v=2026-12-14.29"></script>
+  <script src="js/app.js?v=2026-12-14.30"></script>
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
