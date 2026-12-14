@@ -443,3 +443,23 @@ footer {
 .fav-row a { color: var(--text); text-decoration: none; }
 .fav-row a:hover { color: var(--gold); }
 #fav-toggle { margin-top: 8px; }
+
+/* ===== Widgets pro 2 : fil d'actualité, élections, puissances, terme, sources ===== */
+.pui-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pui-t { display: block; margin-bottom: 6px; color: var(--gold); font-size: 12.5px; text-transform: uppercase; letter-spacing: .4px; }
+.pui-row { display: flex; gap: 6px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 13px; }
+.pui-row:last-child { border-bottom: none; }
+.pui-row:hover .pui-n { color: var(--gold); }
+.pui-r { color: var(--muted); min-width: 14px; }
+.pui-n { flex: 1; }
+.pui-v { color: var(--muted); font-size: 11.5px; text-align: right; }
+.terme-box { border: 1px solid var(--border-gold); background: var(--gold-soft); border-radius: var(--radius); padding: 12px; }
+.terme-box b { color: var(--gold); }
+.terme-box p { margin-top: 6px; font-size: 14px; line-height: 1.55; }
+.terme-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; gap: 8px; }
+.src-row { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--border); text-decoration: none; color: var(--text); }
+.src-row:last-of-type { border-bottom: none; }
+.src-row:hover b { color: var(--gold); }
+.src-badge { flex: 0 0 auto; font-size: 11px; font-weight: 700; border: 1px solid var(--border-gold); color: var(--gold); border-radius: 4px; padding: 1px 5px; height: fit-content; }
+.src-txt b { display: block; font-size: 13.5px; }
+.src-txt .mini { font-size: 12px; }

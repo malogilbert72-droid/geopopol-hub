@@ -384,8 +384,8 @@ function pageCalendar() {
 }
 
 /* ===== Page: Tableau de bord ===== */
-const WIDGET_ORDER_DEF = ["horloges","notes","acces","stats","agenda","flash","decouverte","quiz","compte","devises","comparateur","vigilance","favoris"];
-const WIDGET_TITRES = {horloges:"🕐 Horloges mondiales", notes:"📝 Mes notes", acces:"⚡ Accès rapide", stats:"📊 État du site", agenda:"📅 Agenda diplomatique", flash:"🌋 Tensions du moment", decouverte:"🎲 Pays au hasard", quiz:"🧠 Quiz éclair", compte:"⏱ Compte à rebours", devises:"💱 Devises en direct", comparateur:"⚖️ Comparateur de pays", vigilance:"🌐 Vigilance mondiale", favoris:"📌 Mes pays favoris"};
+const WIDGET_ORDER_DEF = ["horloges","notes","acces","stats","agenda","flash","decouverte","quiz","compte","devises","comparateur","vigilance","favoris","une","elections","puissances","terme","liens"];
+const WIDGET_TITRES = {horloges:"🕐 Horloges mondiales", notes:"📝 Mes notes", acces:"⚡ Accès rapide", stats:"📊 État du site", agenda:"📅 Agenda diplomatique", flash:"🌋 Tensions du moment", decouverte:"🎲 Pays au hasard", quiz:"🧠 Quiz éclair", compte:"⏱ Compte à rebours", devises:"💱 Devises en direct", comparateur:"⚖️ Comparateur de pays", vigilance:"🌐 Vigilance mondiale", favoris:"📌 Mes pays favoris", une:"📰 Une du monde", elections:"🗳️ Élections à venir", puissances:"📈 Puissances mondiales", terme:"📚 Terme du jour", liens:"🔗 Sources d'alerte"};
 
 function widgetConf() {
   try {
@@ -762,11 +762,105 @@ function renderWidgetFavoris() {
   <p class="mini">${f.length} pays suivi(s) — accès direct à vos dossiers de référence.</p>`;
 }
 
+/* ===== Widgets pro 2 : fil d'actualité, élections, puissances, terme, sources ===== */
+
+function uneCache() { try { return JSON.parse(localStorage.getItem("gp-une") || "{}"); } catch (e) { return {}; } }
+async function fetchUne() {
+  const rss = "https://news.google.com/rss/headlines/section/topic/WORLD?hl=fr&gl=FR&ceid=FR:fr";
+  try {
+    const r = await fetch("https://api.rss2json.com/v1/api.json?rss_url=" + encodeURIComponent(rss));
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (j.status !== "ok" || !j.items || !j.items.length) return null;
+    return j.items.slice(0, 6).map(it => ({t: it.title, u: it.link, d: it.pubDate}));
+  } catch (e) { return null; }
+}
+function uneHtml(items) {
+  return `<ul class="news-list">${items.map(it => `
+    <li><a href="${it.u}" target="_blank" rel="noopener">${it.t}</a>
+    <span class="mini">${new Date(it.d).toLocaleDateString("fr-FR", {day:"numeric", month:"short"})}</span></li>`).join("")}</ul>`;
+}
+async function loadUne(force) {
+  const body = $("#une-body");
+  if (!body) return;
+  const cache = uneCache();
+  const fresh = cache.items && Date.now() - (cache.t || 0) < DIX_MIN;
+  if (!force && fresh) { body.innerHTML = uneHtml(cache.items); return; }
+  const items = await fetchUne();
+  if (items) {
+    localStorage.setItem("gp-une", JSON.stringify({items, t: Date.now()}));
+    body.innerHTML = uneHtml(items);
+  } else if (!fresh) {
+    body.innerHTML = `<p class="mini">Fil momentanément indisponible — <a href="#" data-goto="conflits">actualités des conflits</a> / <a href="#" data-goto="sources">sources</a>.</p>`;
+  }
+}
+function renderWidgetUne() {
+  const cache = uneCache();
+  const fresh = cache.items && Date.now() - (cache.t || 0) < DIX_MIN;
+  return `<div id="une-body">${fresh ? uneHtml(cache.items) : `<p class="mini">⏳ Chargement du fil…</p>`}</div>
+  <p class="mini">Grands titres internationaux en direct (Google Actualités), rafraîchis automatiquement toutes les 10 min.</p>`;
+}
+
+function renderWidgetElections() {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const evts = (typeof CALENDRIER_DIPLO !== "undefined" ? CALENDRIER_DIPLO : [])
+    .filter(e => e.type === "Élection" && e.date && !e.date.startsWith("rec-"))
+    .map(e => ({e, d: new Date(e.date + "T00:00:00")}))
+    .filter(x => x.d >= today)
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 4);
+  if (!evts.length) return `<p class="mini">Aucune élection nationale à venir dans l'agenda pour le moment.</p>`;
+  return `<div class="compte-list">${evts.map(x => {
+    const jours = Math.round((x.d - today) / 86400000);
+    const lbl = jours === 0 ? "Auj." : jours === 1 ? "Demain" : "J-" + jours;
+    return `<div class="compte-row" data-goto="calendrier" role="link">
+      <span class="compte-j ${jours <= 30 ? "soon" : ""}">${lbl}</span>
+      <div class="compte-txt"><b>🗳️ ${x.e.titre}</b><span class="mini">${x.d.toLocaleDateString("fr-FR", {weekday:"long", day:"numeric", month:"long", year:"numeric"})}${x.e.lieu ? " · " + x.e.lieu : ""}</span></div>
+    </div>`; }).join("")}</div>
+  <a class="mini agenda-link" href="#" data-goto="calendrier">Tout le calendrier diplomatique →</a>`;
+}
+
+function renderWidgetPuissances() {
+  const withPop = PAYS_ALL.map(p => ({p, v: parsePop(p.pop)})).filter(x => x.v).sort((a, b) => b.v - a.v).slice(0, 5);
+  const withPib = PAYS_ALL.map(p => ({p, v: parseQte(p.pib)})).filter(x => x.v).sort((a, b) => b.v - a.v).slice(0, 5);
+  const col = (title, arr, field) => `<div class="pui-col"><b class="pui-t">${title}</b>${arr.map((x, i) => `
+    <div class="pui-row" data-goto-country="${x.p.id}" role="link"><span class="pui-r">${i + 1}</span><span class="pui-n">${x.p.flag || ""} ${L(x.p.name)}</span><span class="pui-v">${x.p[field]}</span></div>`).join("")}</div>`;
+  return `<div class="pui-grid">${col("Population", withPop, "pop")}${col("PIB", withPib, "pib")}</div>
+  <p class="mini">Classements calculés à partir des ${PAYS_ALL.length} dossiers pays du site — cliquez sur un pays pour ouvrir son dossier.</p>`;
+}
+
+let TERME_OFFSET = 0;
+function renderWidgetTerme() {
+  const jour = Math.floor(Date.now() / 86400000) + TERME_OFFSET;
+  const x = LEX_ALL[jour % LEX_ALL.length];
+  const lex = LANG === "en" ? x.en : x.fr;
+  return `<div class="terme-box">
+    <b>${lex.t}</b>
+    <p>${lex.d}</p>
+  </div>
+  <div class="terme-foot mini">
+    <span>${TERME_OFFSET ? "Notion parcourue" : "Notion du jour"} · ${LEX_ALL.length} notions au lexique</span>
+    <button class="chip" id="terme-next">Suivant →</button>
+  </div>
+  <a class="mini agenda-link" href="#" data-goto="lexique">Ouvrir le lexique complet →</a>`;
+}
+
+function renderWidgetLiens() {
+  const pick = [
+    ...(SOURCES.general || []).slice(0, 3),
+    ...(SOURCES.geo || []).slice(0, 2),
+    ...(SOURCES.think || []).slice(0, 2)
+  ];
+  const o = (s) => ({t: LANG === "en" && s.en ? s.en.t : s.fr.t, d: LANG === "en" && s.en ? s.en.d : s.fr.d, url: s.url, badge: s.badge});
+  return `<div class="src-list">${pick.map(s => { const x = o(s); return `<a class="src-row" href="${x.url}" target="_blank" rel="noopener"><span class="src-badge">${x.badge}</span><span class="src-txt"><b>${x.t}</b><span class="mini">${x.d}</span></span></a>`; }).join("")}</div>
+  <a class="mini agenda-link" href="#" data-goto="sources">Toutes les sources classées →</a>`;
+}
+
 function pageDashboard() {
   const conf = widgetConf();
   const conf2 = {order: [...conf.order], hidden: [...conf.hidden]};
   const cols = parseInt(localStorage.getItem("gp-cols") || "1", 10);
-  const renderers = {horloges: renderWidgetHorloges, notes: renderWidgetNotes, acces: renderWidgetAcces, stats: renderWidgetStats, agenda: renderWidgetAgenda, flash: renderWidgetFlash, decouverte: renderWidgetDecouverte, quiz: renderWidgetQuiz, compte: renderWidgetCompte, devises: renderWidgetDevises, comparateur: renderWidgetComparateur, vigilance: renderWidgetVigilance, favoris: renderWidgetFavoris};
+  const renderers = {horloges: renderWidgetHorloges, notes: renderWidgetNotes, acces: renderWidgetAcces, stats: renderWidgetStats, agenda: renderWidgetAgenda, flash: renderWidgetFlash, decouverte: renderWidgetDecouverte, quiz: renderWidgetQuiz, compte: renderWidgetCompte, devises: renderWidgetDevises, comparateur: renderWidgetComparateur, vigilance: renderWidgetVigilance, favoris: renderWidgetFavoris, une: renderWidgetUne, elections: renderWidgetElections, puissances: renderWidgetPuissances, terme: renderWidgetTerme, liens: renderWidgetLiens};
   const block = (id) => `
     <div class="widget" data-widget="${id}">
       <div class="widget-head">
@@ -880,6 +974,12 @@ function bindDashboard() {
     toggleFavori(btn.dataset.favDel);
     render();
   }));
+
+  const termeBtn = $("#terme-next");
+  if (termeBtn) termeBtn.addEventListener("click", () => {
+    TERME_OFFSET++;
+    render();
+  });
 
   $$(".quiz-opt[data-quiz-i]").forEach(btn => btn.addEventListener("click", () => {
     if (!QUIZ_CUR || QUIZ_CUR.done) return;
@@ -1226,8 +1326,9 @@ function bindPage() {
   });
   if (CURRENT_PAGE === "dashboard") {
     loadFx(false);
+    loadUne(false);
     if (!window.__fxTimer) window.__fxTimer = setInterval(() => {
-      if (CURRENT_PAGE === "dashboard") loadFx(false);
+      if (CURRENT_PAGE === "dashboard") { loadFx(false); loadUne(false); }
     }, DIX_MIN);
   }
   const lexSearch = $("#lex-search");
