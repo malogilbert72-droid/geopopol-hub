@@ -60,7 +60,11 @@ const CATS = {
   medias: {fr:"Médias & société", en:"Media & society"},
   classique: {fr:"Géopolitique classique", en:"Classical geopolitics"},
   theories: {fr:"Théories des relations internationales", en:"IR theories"},
-  frontieres: {fr:"Territoires & frontières", en:"Territory & borders"}
+  frontieres: {fr:"Territoires & frontières", en:"Territory & borders"},
+  histoire: {fr:"Histoire mondiale", en:"World history"},
+  tech: {fr:"Technologies & numérique", en:"Tech & digital"},
+  societe: {fr:"Société & cultures", en:"Society & cultures"},
+  sciences: {fr:"Sciences, santé & environnement", en:"Science, health & environment"}
 };
 
 const SOURCES_DOSSIER = [
