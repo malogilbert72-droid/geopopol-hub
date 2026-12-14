@@ -15,6 +15,7 @@ const L = (obj) => (obj && (obj[LANG] ?? obj.fr)) || "";
 const DOSSIERS_PLUS_ALL = typeof DOSSIERS_PLUS !== "undefined" ? DOSSIERS_PLUS : {};
 const DOSSIERS_PLUS2_ALL = typeof DOSSIERS_PLUS2 !== "undefined" ? DOSSIERS_PLUS2 : {};
 const DOSSIERS_PLUS3_ALL = typeof DOSSIERS_PLUS3 !== "undefined" ? DOSSIERS_PLUS3 : {};
+const DOSSIERS_PLUS4_ALL = typeof DOSSIERS_PLUS4 !== "undefined" ? DOSSIERS_PLUS4 : {};
 const MAJOR_REGIONS = {usa:"ameriques", bresil:"ameriques", chine:"asie", inde:"asie", japon:"asie",
   turquie:"asie", iran:"asie", israel:"asie", arabie:"asie", russie:"europe", uk:"europe", ue:"europe"};
 const REGION_OVERRIDES = {australie:"oceanie", "nouvelle-zelande":"oceanie"};
@@ -26,7 +27,7 @@ const PAYS_ALL = [
   ...PAYS_AFRIQUE.map(p => ({...p, region:"afrique"})),
   ...PAYS_ASIE.map(p => ({...p, region: REGION_OVERRIDES[p.id] || "asie"})),
   ...PAYS_OCEANIE.map(p => ({...p, region:"oceanie"}))
-].map(p => Object.assign(p, DOSSIERS_PLUS_ALL[p.id] || {}, DOSSIERS_PLUS2_ALL[p.id] || {}, DOSSIERS_PLUS3_ALL[p.id] || {}));
+].map(p => Object.assign(p, DOSSIERS_PLUS_ALL[p.id] || {}, DOSSIERS_PLUS2_ALL[p.id] || {}, DOSSIERS_PLUS3_ALL[p.id] || {}, DOSSIERS_PLUS4_ALL[p.id] || {}));
 const LEX_ALL = LEXIQUE.concat(LEXIQUE2 || [], LEXIQUE3 || []);
 const ORGS_ALL = ORGANISATIONS.concat(ORG_SUPP || []);
 
