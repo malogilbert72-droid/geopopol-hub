@@ -1,0 +1,13 @@
+{
+  "name": "Géopolitique & Politique",
+  "short_name": "Géopolitique",
+  "description": "195 dossiers pays, lexique de 275 termes, calendrier diplomatique, conflits et actualité en direct.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#1f6feb",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

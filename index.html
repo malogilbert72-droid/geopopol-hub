@@ -5,7 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
   <title>Géopolitique &amp; Politique</title>
-  <link rel="stylesheet" href="css/style.css?v=2026-12-14.28">
+  <link rel="stylesheet" href="css/style.css?v=2026-12-14.29">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <meta name="theme-color" content="#1f6feb">
 </head>
 <body data-theme="dark">
 
@@ -34,6 +37,10 @@
           <span class="brand-name" data-i18n="brand">Géopolitique &amp; Politique</span>
         </div>
         <div class="header-actions">
+          <div class="gs-wrap">
+            <input id="global-search" type="text" placeholder="Rechercher un pays ou un terme…" autocomplete="off">
+            <div id="gs-results" class="gs-results hidden"></div>
+          </div>
           <button id="theme-toggle" title="Thème">🌓</button>
           <button id="lang-toggle" class="lang-toggle">EN</button>
         </div>
@@ -53,35 +60,42 @@
 
     <main id="content"></main>
 
+    <button id="to-top" title="Haut de page" class="hidden">↑</button>
+
     <footer>
       <p data-i18n="footer">Veille personnelle — contenu de référence à jour du moment de sa rédaction. Vérifiez les sources pour les évolutions récentes.</p>
     </footer>
   </div>
 
   <script src="js/config.js"></script>
-  <script>window.BUILD_ID = "2026-12-14.28";</script>
-  <script src="data/data-lexique.js?v=2026-12-14.28"></script>
-  <script src="data/data-lexique-2.js?v=2026-12-14.28"></script>
-  <script src="data/data-lexique-3.js?v=2026-12-14.28"></script>
-  <script src="data/data-dossiers-plus.js?v=2026-12-14.28"></script>
-  <script src="data/data-dossiers-plus-2.js?v=2026-12-14.28"></script>
-  <script src="data/data-dossiers-plus-3.js?v=2026-12-14.28"></script>
-  <script src="data/data-dossiers-plus-4.js?v=2026-12-14.28"></script>
-  <script src="data/data-dossiers-plus-5.js?v=2026-12-14.28"></script>
-  <script src="data/data-dossiers-plus-6.js?v=2026-12-14.28"></script>
-  <script src="data/data-dossiers-plus-7.js?v=2026-12-14.28"></script>
-  <script src="data/data-calendrier.js?v=2026-12-14.28"></script>
-  <script src="data/data-pays.js?v=2026-12-14.28"></script>
-  <script src="data/data-pays-europe.js?v=2026-12-14.28"></script>
-  <script src="data/data-pays-ameriques.js?v=2026-12-14.28"></script>
-  <script src="data/data-pays-afrique.js?v=2026-12-14.28"></script>
-  <script src="data/data-pays-asie.js?v=2026-12-14.28"></script>
-  <script src="data/data-pays-oceanie.js?v=2026-12-14.28"></script>
-  <script src="data/data-diplomatie.js?v=2026-12-14.28"></script>
-  <script src="data/data-conflits.js?v=2026-12-14.28"></script>
-  <script src="data/data-alliances.js?v=2026-12-14.28"></script>
-  <script src="data/data-sources.js?v=2026-12-14.28"></script>
+  <script>window.BUILD_ID = "2026-12-14.29";</script>
+  <script src="data/data-lexique.js?v=2026-12-14.29"></script>
+  <script src="data/data-lexique-2.js?v=2026-12-14.29"></script>
+  <script src="data/data-lexique-3.js?v=2026-12-14.29"></script>
+  <script src="data/data-dossiers-plus.js?v=2026-12-14.29"></script>
+  <script src="data/data-dossiers-plus-2.js?v=2026-12-14.29"></script>
+  <script src="data/data-dossiers-plus-3.js?v=2026-12-14.29"></script>
+  <script src="data/data-dossiers-plus-4.js?v=2026-12-14.29"></script>
+  <script src="data/data-dossiers-plus-5.js?v=2026-12-14.29"></script>
+  <script src="data/data-dossiers-plus-6.js?v=2026-12-14.29"></script>
+  <script src="data/data-dossiers-plus-7.js?v=2026-12-14.29"></script>
+  <script src="data/data-calendrier.js?v=2026-12-14.29"></script>
+  <script src="data/data-pays.js?v=2026-12-14.29"></script>
+  <script src="data/data-pays-europe.js?v=2026-12-14.29"></script>
+  <script src="data/data-pays-ameriques.js?v=2026-12-14.29"></script>
+  <script src="data/data-pays-afrique.js?v=2026-12-14.29"></script>
+  <script src="data/data-pays-asie.js?v=2026-12-14.29"></script>
+  <script src="data/data-pays-oceanie.js?v=2026-12-14.29"></script>
+  <script src="data/data-diplomatie.js?v=2026-12-14.29"></script>
+  <script src="data/data-conflits.js?v=2026-12-14.29"></script>
+  <script src="data/data-alliances.js?v=2026-12-14.29"></script>
+  <script src="data/data-sources.js?v=2026-12-14.29"></script>
   <script src="js/i18n.js"></script>
-  <script src="js/app.js?v=2026-12-14.28"></script>
+  <script src="js/app.js?v=2026-12-14.29"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+    }
+  </script>
 </body>
 </html>

@@ -1337,9 +1337,11 @@ function bindPage() {
   }
   const lexSearch = $("#lex-search");
   if (lexSearch) {
+    if (window.__lexQuery) lexSearch.value = window.__lexQuery;
     lexSearch.addEventListener("input", () => renderLexTerms(lexSearch.value));
-    renderLexTerms();
+    renderLexTerms(lexSearch.value);
     lexSearch.focus();
+    window.__lexQuery = null;
   }
   const paysSearch = $("#pays-search");
   if (paysSearch) {
@@ -1356,10 +1358,64 @@ function bindPage() {
   }
 }
 
+function initGlobalSearch() {
+  const input = $("#global-search");
+  const box = $("#gs-results");
+  if (!input || !box) return;
+  const close = () => { box.classList.add("hidden"); box.innerHTML = ""; };
+  input.addEventListener("input", () => {
+    const q = input.value.trim().toLowerCase();
+    if (q.length < 2) { close(); return; }
+    const pays = PAYS_ALL.filter(p => {
+      const fr = (p.name && (p.name.fr || p.name) + "").toLowerCase();
+      const en = (p.name && p.name.en ? p.name.en + "" : "").toLowerCase();
+      return fr.includes(q) || en.includes(q);
+    }).slice(0, 6);
+    const termes = LEX_ALL.filter(x => (x.fr.t + "").toLowerCase().includes(q)).slice(0, 6);
+    let html = "";
+    pays.forEach(p => { html += `<div class="gs-item" data-gs-country="${p.id}">🌍 ${p.flag || ""} ${L(p.name)}</div>`; });
+    termes.forEach(x => { html += `<div class="gs-item" data-gs-lex="${encodeURIComponent(x.fr.t)}">📚 ${x.fr.t}</div>`; });
+    if (!html) html = `<div class="gs-empty">Aucun résultat</div>`;
+    box.innerHTML = html;
+    box.classList.remove("hidden");
+  });
+  box.addEventListener("click", (e) => {
+    const c = e.target.closest("[data-gs-country]");
+    const l = e.target.closest("[data-gs-lex]");
+    if (c) {
+      CURRENT_COUNTRY = c.dataset.gsCountry;
+      CURRENT_PAGE = "pays";
+      input.value = "";
+      close();
+      render();
+      window.scrollTo(0, 0);
+    } else if (l) {
+      window.__lexQuery = decodeURIComponent(l.dataset.gsLex);
+      CURRENT_PAGE = "lexique";
+      CURRENT_COUNTRY = null;
+      input.value = "";
+      close();
+      render();
+      window.scrollTo(0, 0);
+    }
+  });
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".gs-wrap")) close();
+  });
+}
+
 function initApp() {
   $("#lang-toggle").addEventListener("click", () => setLang(LANG === "fr" ? "en" : "fr"));
   $("#theme-toggle").addEventListener("click", () =>
     setTheme(document.body.dataset.theme === "dark" ? "light" : "dark"));
+  initGlobalSearch();
+  const toTop = $("#to-top");
+  if (toTop) {
+    toTop.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+    window.addEventListener("scroll", () => {
+      toTop.classList.toggle("hidden", window.scrollY < 400);
+    }, { passive: true });
+  }
   $$(".lang-mini").forEach(b => b.addEventListener("click", () => setLang(b.dataset.lang)));
   $$(".nav-btn").forEach(b => b.addEventListener("click", () => {
     CURRENT_PAGE = b.dataset.page;
