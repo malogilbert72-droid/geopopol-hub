@@ -195,10 +195,64 @@ function render() {
   else if (CURRENT_PAGE === "pays") c.innerHTML = CURRENT_COUNTRY ? pagePaysDetail(CURRENT_COUNTRY) : pagePays();
   else if (CURRENT_PAGE === "alliances") c.innerHTML = pageAlliances();
   else if (CURRENT_PAGE === "diplomatie") c.innerHTML = pageDiplomatie();
+  else if (CURRENT_PAGE === "conflits") c.innerHTML = pageConflits();
   else if (CURRENT_PAGE === "calendrier") c.innerHTML = pageCalendar();
   else if (CURRENT_PAGE === "sources") c.innerHTML = pageSources();
   bindPage();
   chargerLive();
+}
+
+/* ===== Page: Conflits & tensions ===== */
+let CONFLIT_FILTER = "all";
+const CONFLIT_LVLS = {high:{fr:"Grave", cls:"lv-high"}, mid:{fr:"Tension", cls:"lv-mid"}, frozen:{fr:"Gelé", cls:"lv-frozen"}};
+const CONFLIT_TYPES = {guerre:"⚔️ Guerre", "guerre-civile":"🔥 Guerre civile", insurrection:"💣 Insurrection", crise:"🚨 Crise étatique", transition:"🏗️ Transition post-conflit", tension:"🎯 Tension stratégique", rivalite:"🧊 Rivalité"};
+
+function pageConflits() {
+  const match = (c) => CONFLIT_FILTER === "all" || c.level === CONFLIT_FILTER || c.type === CONFLIT_FILTER;
+  const list = CONFLITS.filter(match);
+  const nHigh = CONFLITS.filter(c => c.level === "high").length;
+  const nMid = CONFLITS.filter(c => c.level === "mid").length;
+  const nFrozen = CONFLITS.filter(c => c.level === "frozen").length;
+  const chips = [
+    {id:"all", label:`Tous (${CONFLITS.length})`},
+    {id:"high", label:`🔴 Graves (${nHigh})`},
+    {id:"mid", label:`🟠 Tensions (${nMid})`},
+    {id:"frozen", label:`🟦 Gelés (${nFrozen})`},
+    ...Object.entries(CONFLIT_TYPES).map(([id, label]) => ({id, label}))
+  ];
+  const cards = list.map(c => {
+    const lv = CONFLIT_LVLS[c.level] || CONFLIT_LVLS.frozen;
+    const paysLinks = (c.pays || []).map(id => {
+      const p = PAYS_ALL.find(x => x.id === id);
+      return p ? `<a href="#" data-goto-country="${id}">${p.flag} ${L(p.name)}</a>` : "";
+    }).filter(Boolean).join(" · ");
+    return `
+    <div class="card conflict-card" id="conflit-${c.id}">
+      <div class="conflict-head">
+        <h3>${c.flag} ${c.zone}</h3>
+        <span class="flash-lv ${lv.cls}">${lv.fr}</span>
+      </div>
+      <p class="conflict-meta">${c.statut} — ${c.depuis}</p>
+      <div class="conflict-body">
+        <h4>📖 La situation</h4><p>${c.resume}</p>
+        <h4>🎭 Belligérants et acteurs</h4><p>${c.acteurs}</p>
+        <h4>🩸 Bilan humain</h4><p>${c.bilan}</p>
+        <h4>🌍 Acteurs externes</h4><p>${c.externe}</p>
+        <h4>🎯 Enjeux</h4><p>${c.enjeux}</p>
+        <h4>🗓️ Chronologie</h4>
+        <div class="chrono-list">${c.chrono.map(x => `<div class="chrono-item"><span class="chrono-d">${x.d}</span><span class="chrono-t">${x.t}</span></div>`).join("")}</div>
+        <h4>🔮 Scénarios</h4><p>${c.scenarios}</p>
+        ${paysLinks ? `<p class="mini conflict-pays">Dossiers pays liés : ${paysLinks}</p>` : ""}
+      </div>
+    </div>`;
+  }).join("");
+  return `
+    <h2 class="section-title">Conflits &amp; tensions dans le monde</h2>
+    <p class="section-sub">${CONFLITS.length} dossiers détaillés : situation, belligérants, bilan humain, acteurs externes, enjeux, chronologie et scénarios. Cliquez sur un filtre pour cibler votre lecture.</p>
+    <div class="chips">
+      ${chips.map(ch => `<button class="chip ${CONFLIT_FILTER === ch.id ? "active" : ""}" data-conflit-type="${ch.id}">${ch.label}</button>`).join("")}
+    </div>
+    <div class="conflicts-list">${cards}</div>`;
 }
 
 /* ===== Page: Calendrier de la diplomatie ===== */
@@ -406,13 +460,13 @@ function renderWidgetFlash() {
     ${pick.map(tn => {
       const lv = LVL[tn.level] || LVL.frozen;
       const first = tn.d.fr.split(". ")[0].replace(/\s+$/,"") + ".";
-      return `<div class="flash-row" data-goto="diplomatie" role="link">
+      return `<div class="flash-row" data-goto="conflits" role="link">
         <span class="flash-lv ${lv.cls}">${lv.fr}</span>
         <div class="flash-txt"><b>${tn.zone.fr}</b><span class="mini">${first}</span></div>
       </div>`;
     }).join("")}
   </div>
-  <a class="mini agenda-link" href="#" data-goto="diplomatie">Toutes les tensions et conflits →</a>`;
+  <a class="mini agenda-link" href="#" data-goto="conflits">Tous les conflits en détail →</a>`;
 }
 
 let DECOUVERTE_PAYS = null;
@@ -910,6 +964,11 @@ function bindPage() {
   $$("[data-cal-type]").forEach(el => el.addEventListener("click", () => {
     CAL_FILTER = el.dataset.calType;
     render();
+  }));
+  $$("[data-conflit-type]").forEach(el => el.addEventListener("click", () => {
+    CONFLIT_FILTER = el.dataset.conflitType;
+    render();
+    window.scrollTo(0, 0);
   }));
   const lexSearch = $("#lex-search");
   if (lexSearch) {

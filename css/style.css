@@ -388,3 +388,19 @@ footer {
 .compte-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 
 @media (max-width: 640px) { .quiz-opts { grid-template-columns: 1fr; } }
+
+/* ===== Page Conflits & tensions ===== */
+.conflicts-list { display: grid; gap: 18px; }
+.conflict-card { padding: 22px 26px; border-left: 4px solid var(--gold, #c8a44d); }
+.conflict-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.conflict-head h3 { font-size: 21px; margin: 0; }
+.conflict-meta { color: var(--muted); font-size: 13.5px; margin: 6px 0 4px; font-style: italic; }
+.conflict-body h4 { margin: 16px 0 6px; font-size: 15px; letter-spacing: .02em; }
+.conflict-body p { margin: 0 0 8px; line-height: 1.65; }
+.chrono-list { display: grid; gap: 6px; margin: 6px 0 8px; }
+.chrono-item { display: grid; grid-template-columns: 150px 1fr; gap: 12px; padding: 7px 10px; border-radius: 8px; background: rgba(127,127,127,.06); }
+.chrono-d { font-weight: 700; font-size: 13px; color: var(--gold, #c8a44d); }
+.chrono-t { font-size: 14px; }
+.conflict-pays a { color: var(--ink, #8fa3c8); text-decoration: none; margin-right: 4px; }
+.conflict-pays a:hover { text-decoration: underline; }
+@media (max-width: 640px) { .chrono-item { grid-template-columns: 1fr; gap: 2px; } }
