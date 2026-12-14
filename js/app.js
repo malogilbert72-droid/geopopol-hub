@@ -384,8 +384,8 @@ function pageCalendar() {
 }
 
 /* ===== Page: Tableau de bord ===== */
-const WIDGET_ORDER_DEF = ["horloges","notes","acces","stats","agenda","flash","decouverte","quiz","compte"];
-const WIDGET_TITRES = {horloges:"🕐 Horloges mondiales", notes:"📝 Mes notes", acces:"⚡ Accès rapide", stats:"📊 État du site", agenda:"📅 Agenda diplomatique", flash:"🌋 Tensions du moment", decouverte:"🎲 Pays au hasard", quiz:"🧠 Quiz éclair", compte:"⏱ Compte à rebours"};
+const WIDGET_ORDER_DEF = ["horloges","notes","acces","stats","agenda","flash","decouverte","quiz","compte","devises","comparateur","vigilance","favoris"];
+const WIDGET_TITRES = {horloges:"🕐 Horloges mondiales", notes:"📝 Mes notes", acces:"⚡ Accès rapide", stats:"📊 État du site", agenda:"📅 Agenda diplomatique", flash:"🌋 Tensions du moment", decouverte:"🎲 Pays au hasard", quiz:"🧠 Quiz éclair", compte:"⏱ Compte à rebours", devises:"💱 Devises en direct", comparateur:"⚖️ Comparateur de pays", vigilance:"🌐 Vigilance mondiale", favoris:"📌 Mes pays favoris"};
 
 function widgetConf() {
   try {
@@ -608,11 +608,165 @@ function renderWidgetCompte() {
   <a class="mini agenda-link" href="#" data-goto="calendrier">Voir tout l'agenda →</a>`;
 }
 
+/* ===== Widgets pro : devises, comparateur, vigilance, favoris ===== */
+
+const FX_CURRENCIES = [
+  {code:"USD", flag:"🇺🇸"},
+  {code:"GBP", flag:"🇬🇧"},
+  {code:"CHF", flag:"🇨🇭"},
+  {code:"RUB", flag:"🇷🇺"},
+  {code:"CNY", flag:"🇨🇳"},
+  {code:"JPY", flag:"🇯🇵"},
+  {code:"INR", flag:"🇮🇳"},
+  {code:"BRL", flag:"🇧🇷"},
+  {code:"TRY", flag:"🇹🇷"},
+  {code:"ZAR", flag:"🇿🇦"}
+];
+function fxCache() { try { return JSON.parse(localStorage.getItem("gp-fx") || "{}"); } catch (e) { return {}; } }
+async function loadFx(force) {
+  const body = $("#fx-body");
+  if (!body) return;
+  const cache = fxCache();
+  const fresh = cache.rates && Date.now() - (cache.t || 0) < DIX_MIN;
+  if (!force && fresh) { body.innerHTML = fxHtml(cache); bindFxTools(); return; }
+  try {
+    const r = await fetch("https://open.er-api.com/v6/latest/EUR");
+    if (!r.ok) throw new Error("http");
+    const j = await r.json();
+    if (!j.rates) throw new Error("data");
+    const nc = {rates: j.rates, t: Date.now()};
+    localStorage.setItem("gp-fx", JSON.stringify(nc));
+    body.innerHTML = fxHtml(nc);
+  } catch (e) {
+    if (cache.rates) body.innerHTML = fxHtml(cache);
+    else body.innerHTML = `<p class="mini">Taux momentanément indisponibles — vérifiez votre connexion.</p>`;
+  }
+  bindFxTools();
+}
+function fxHtml(c) {
+  const rows = FX_CURRENCIES.filter(x => c.rates[x.code]).map(x => {
+    const v = c.rates[x.code];
+    return `<div class="fx-row"><span class="fx-cur">${x.flag} EUR / ${x.code}</span><b>${v >= 100 ? Math.round(v).toLocaleString("fr-FR") : v.toFixed(3)}</b></div>`;
+  }).join("");
+  const opts = FX_CURRENCIES.filter(x => c.rates[x.code]).map(x => `<option value="${x.code}">${x.code}</option>`).join("");
+  return `${rows}
+  <div class="fx-conv">
+    <input id="fx-amount" type="number" min="0" step="any" value="100">
+    <span>EUR =</span>
+    <select id="fx-cur">${opts}</select>
+    <b id="fx-out">—</b>
+  </div>`;
+}
+function bindFxTools() {
+  const amount = $("#fx-amount"), sel = $("#fx-cur"), out = $("#fx-out");
+  if (!amount || !sel || !out) return;
+  const calc = () => {
+    const cache = fxCache();
+    const rate = cache.rates && cache.rates[sel.value];
+    const n = parseFloat(amount.value);
+    out.textContent = rate && !isNaN(n) ? (n * rate).toLocaleString("fr-FR", {maximumFractionDigits: 2}) + " " + sel.value : "—";
+  };
+  amount.addEventListener("input", calc);
+  sel.addEventListener("change", calc);
+  calc();
+}
+function renderWidgetDevises() {
+  const cache = fxCache();
+  const fresh = cache.rates && Date.now() - (cache.t || 0) < DIX_MIN;
+  return `<div id="fx-body">${fresh ? fxHtml(cache) : `<p class="mini">⏳ Chargement des taux…</p>`}</div>
+  <p class="mini">Taux de change indicatifs en direct, rafraîchis automatiquement toutes les 10 min · source open.er-api.com <button class="chip" id="fx-refresh">⟳ Actualiser</button></p>`;
+}
+
+function parseQte(s) {
+  const m = String(s || "").match(/([\d.,]+)\s*(k|Mds|Md|M|milliard|million|millier)?/i);
+  if (!m) return null;
+  let v = parseFloat(m[1].replace(",", "."));
+  if (isNaN(v)) return null;
+  const u = (m[2] || "").toLowerCase();
+  if (u === "k" || u === "millier") v *= 1e3;
+  else if (u === "m" || u === "million") v *= 1e6;
+  else if (u === "md" || u === "mds" || u === "milliard") v *= 1e9;
+  return v;
+}
+function parsePop(s) {
+  if (!s) return null;
+  if (/(Mds|Md|M|milliard|million|millier|k)\b/i.test(String(s).replace("M hab", "M"))) return parseQte(s);
+  const n = String(s).replace(/[\s.]/g, "").replace(",", ".").match(/[\d.]+/);
+  return n ? parseFloat(n[0]) : null;
+}
+function parseSup(s) {
+  const n = String(s || "").replace(/[\s.]/g, "").replace(",", ".").match(/[\d.]+/);
+  return n ? parseFloat(n[0]) : null;
+}
+function renderWidgetComparateur() {
+  let selA = "france", selB = "chine";
+  try { const c = JSON.parse(localStorage.getItem("gp-compare") || "{}"); if (c.a) selA = c.a; if (c.b) selB = c.b; } catch (e) {}
+  const okA = PAYS_ALL.find(p => p.id === selA) || PAYS_ALL[0];
+  const okB = PAYS_ALL.find(p => p.id === selB && p.id !== okA.id) || PAYS_ALL.find(p => p.id !== okA.id);
+  const tri = PAYS_ALL.slice().sort((x, y) => L(x.name).localeCompare(L(y.name), "fr"));
+  const opt = (p, cur) => `<option value="${p.id}" ${p.id === cur.id ? "selected" : ""}>${p.flag || "🏳️"} ${L(p.name)}</option>`;
+  const row = (k, va, vb) => `<div class="cmp-row"><span class="cmp-k">${k}</span><span class="cmp-v">${va || "—"}</span><span class="cmp-v">${vb || "—"}</span></div>`;
+  const popA = parsePop(okA.pop), popB = parsePop(okB.pop);
+  const popMax = Math.max(popA || 0, popB || 0), popMin = Math.min(popA || 0, popB || 0);
+  const ratio = popMax && popMin ? `× ${(popMax / popMin).toLocaleString("fr-FR", {maximumFractionDigits: 1})} de population entre les deux` : "";
+  return `
+  <div class="cmp-selects">
+    <select data-compare="a">${tri.map(p => opt(p, okA)).join("")}</select>
+    <select data-compare="b">${tri.map(p => opt(p, okB)).join("")}</select>
+  </div>
+  <div class="cmp-grid">
+    <div class="cmp-row cmp-head"><span class="cmp-k"></span><b>${okA.flag || "🏳️"} ${L(okA.name)}</b><b>${okB.flag || "🏳️"} ${L(okB.name)}</b></div>
+    ${row("Population", okA.pop, okB.pop)}
+    ${row("Superficie", okA.sup, okB.sup)}
+    ${row("PIB", okA.pib, okB.pib)}
+    ${row("PIB par habitant", okA.pibhab, okB.pibhab)}
+    ${row("Forme de l'État", okA.forme, okB.forme)}
+    ${row("Capitale", okA.cap, okB.cap)}
+  </div>
+  ${ratio ? `<p class="cmp-ratio">${ratio}</p>` : ""}
+  <p class="mini">Données des dossiers pays du site. Cliquez sur le nom d'un pays dans les listes pour ouvrir son dossier complet.</p>`;
+}
+
+function renderWidgetVigilance() {
+  const LVL = {high:{fr:"Crises graves", cls:"lv-high"}, mid:{fr:"Tensions actives", cls:"lv-mid"}, frozen:{fr:"Conflits gelés", cls:"lv-frozen"}};
+  const counts = {high:0, mid:0, frozen:0};
+  const types = {};
+  CONFLITS.forEach(c => { if (counts[c.level] !== undefined) counts[c.level]++; types[c.type] = (types[c.type] || 0) + 1; });
+  const top = CONFLITS.filter(c => c.level === "high").slice(0, 4);
+  const topTypes = Object.entries(types).sort((a, b) => b[1] - a[1]).slice(0, 4);
+  return `
+  <div class="vig-counts">
+    ${["high", "mid", "frozen"].map(k => `<div class="vig-box ${LVL[k].cls}"><b>${counts[k]}</b><span>${LVL[k].fr}</span></div>`).join("")}
+  </div>
+  <div class="vig-zones">
+    ${top.map(c => `<div class="vig-zone" data-goto="conflits" role="link"><span>${c.flag} ${c.zone.split("—")[0].trim()}</span><span class="mini">suivre →</span></div>`).join("")}
+  </div>
+  <p class="mini">Types suivis : ${topTypes.map(t => `${t[0]} (${t[1]})`).join(", ")} · fil d'actualités rafraîchi toutes les 10 min.</p>
+  <a class="mini agenda-link" href="#" data-goto="conflits">Ouvrir la page Conflits →</a>`;
+}
+
+function favorisAll() { try { return JSON.parse(localStorage.getItem("gp-favoris") || "[]"); } catch (e) { return []; } }
+function toggleFavori(id) {
+  let f = favorisAll();
+  if (f.includes(id)) f = f.filter(x => x !== id); else f.push(id);
+  localStorage.setItem("gp-favoris", JSON.stringify(f));
+}
+function renderWidgetFavoris() {
+  const f = favorisAll().map(id => PAYS_ALL.find(p => p.id === id)).filter(Boolean);
+  if (!f.length) return `<p class="mini">Aucun favori pour l'instant. Ouvrez le dossier d'un pays et cliquez sur ☆ « Ajouter aux favoris ».</p>`;
+  return `<div class="fav-list">${f.map(p => `
+    <div class="fav-row">
+      <a href="#" data-goto-country="${p.id}">${p.flag || "🏳️"} ${L(p.name)}</a>
+      <button class="w-btn" data-fav-del="${p.id}" title="Retirer des favoris">✕</button>
+    </div>`).join("")}</div>
+  <p class="mini">${f.length} pays suivi(s) — accès direct à vos dossiers de référence.</p>`;
+}
+
 function pageDashboard() {
   const conf = widgetConf();
   const conf2 = {order: [...conf.order], hidden: [...conf.hidden]};
   const cols = parseInt(localStorage.getItem("gp-cols") || "1", 10);
-  const renderers = {horloges: renderWidgetHorloges, notes: renderWidgetNotes, acces: renderWidgetAcces, stats: renderWidgetStats, agenda: renderWidgetAgenda, flash: renderWidgetFlash, decouverte: renderWidgetDecouverte, quiz: renderWidgetQuiz, compte: renderWidgetCompte};
+  const renderers = {horloges: renderWidgetHorloges, notes: renderWidgetNotes, acces: renderWidgetAcces, stats: renderWidgetStats, agenda: renderWidgetAgenda, flash: renderWidgetFlash, decouverte: renderWidgetDecouverte, quiz: renderWidgetQuiz, compte: renderWidgetCompte, devises: renderWidgetDevises, comparateur: renderWidgetComparateur, vigilance: renderWidgetVigilance, favoris: renderWidgetFavoris};
   const block = (id) => `
     <div class="widget" data-widget="${id}">
       <div class="widget-head">
@@ -710,6 +864,22 @@ function bindDashboard() {
     DECOUVERTE_PAYS = PAYS_ALL[Math.floor(Math.random() * PAYS_ALL.length)];
     render();
   });
+
+  const fxBtn = $("#fx-refresh");
+  if (fxBtn) fxBtn.addEventListener("click", () => loadFx(true));
+
+  $$("select[data-compare]").forEach(sel => sel.addEventListener("change", () => {
+    let c = {};
+    try { c = JSON.parse(localStorage.getItem("gp-compare") || "{}"); } catch (e) {}
+    if (sel.dataset.compare === "a") c.a = sel.value; else c.b = sel.value;
+    localStorage.setItem("gp-compare", JSON.stringify(c));
+    render();
+  }));
+
+  $$("[data-fav-del]").forEach(btn => btn.addEventListener("click", () => {
+    toggleFavori(btn.dataset.favDel);
+    render();
+  }));
 
   $$(".quiz-opt[data-quiz-i]").forEach(btn => btn.addEventListener("click", () => {
     if (!QUIZ_CUR || QUIZ_CUR.done) return;
@@ -899,6 +1069,7 @@ function pagePaysDetail(id) {
       <div>
         <h2>${p.flag} ${L(p.name)} <span class="name-en">${p.name.en !== p.name.fr ? "(" + p.name.en + ")" : ""}</span></h2>
         <p class="country-sub">${p.forme} · ${p.cap}</p>
+        <button class="chip" id="fav-toggle" data-fav="${p.id}">${favorisAll().includes(p.id) ? "★ Retirer des favoris" : "☆ Ajouter aux favoris"}</button>
       </div>
     </div>
 
@@ -1046,6 +1217,17 @@ function bindPage() {
     loadConflitNews(false);
     if (!window.__newsTimer) window.__newsTimer = setInterval(() => {
       if (CURRENT_PAGE === "conflits") loadConflitNews(false);
+    }, DIX_MIN);
+  }
+  const favBtn = $("#fav-toggle");
+  if (favBtn) favBtn.addEventListener("click", () => {
+    toggleFavori(favBtn.dataset.fav);
+    render();
+  });
+  if (CURRENT_PAGE === "dashboard") {
+    loadFx(false);
+    if (!window.__fxTimer) window.__fxTimer = setInterval(() => {
+      if (CURRENT_PAGE === "dashboard") loadFx(false);
     }, DIX_MIN);
   }
   const lexSearch = $("#lex-search");
